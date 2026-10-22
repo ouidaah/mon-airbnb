@@ -346,3 +346,62 @@ class ImportRow(Base):
     messages: Mapped[list] = mapped_column(JSONB, server_default="[]")
     reservation_id: Mapped[int | None] = mapped_column(ForeignKey("reservation.id"))
     created_reservation: Mapped[bool] = mapped_column(server_default="false")
+
+
+class ManagementContract(Base):
+    __tablename__ = "management_contract"
+
+    id: Mapped[int] = _id()
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"))
+    supplier_id: Mapped[int] = mapped_column(ForeignKey("supplier.id"))
+    title: Mapped[str] = mapped_column(String(200))
+    signed_on: Mapped[date | None] = mapped_column(Date)
+    ended_on: Mapped[date | None] = mapped_column(Date)
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("document.id"))
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ContractTerms(Base):
+    """Conditions du contrat en vigueur à partir d'une date ; jamais modifiées : une nouvelle version les remplace."""
+
+    __tablename__ = "contract_terms"
+
+    id: Mapped[int] = _id()
+    contract_id: Mapped[int] = mapped_column(ForeignKey("management_contract.id"))
+    effective_from: Mapped[date] = mapped_column(Date)
+    effective_to: Mapped[date | None] = mapped_column(Date)
+    commission_rate: Mapped[Decimal] = mapped_column(Numeric(6, 4))
+    commission_base: Mapped[str] = mapped_column(String(30))
+    investment_value: Mapped[Decimal | None] = mapped_column(Montant)
+    report_delay_days: Mapped[int] = mapped_column(SmallInteger)
+    approval_threshold: Mapped[Decimal | None] = mapped_column(Montant)
+    cleaning_fee_per_stay: Mapped[Decimal | None] = mapped_column(Montant)
+    tolerance_amount: Mapped[Decimal] = mapped_column(Montant, server_default="1")
+    currency: Mapped[str] = mapped_column(ForeignKey("currency.code"), server_default="XOF")
+    change_reason: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Anomaly(Base):
+    __tablename__ = "anomaly"
+
+    id: Mapped[int] = _id()
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"))
+    rule_key: Mapped[str] = mapped_column(String(40))
+    fingerprint: Mapped[str] = mapped_column(String(200), unique=True)
+    severity: Mapped[str] = mapped_column(String(15))
+    status: Mapped[str] = mapped_column(String(15), server_default="ouverte")
+    title: Mapped[str] = mapped_column(String(300))
+    message: Mapped[str] = mapped_column(Text)
+    details: Mapped[dict] = mapped_column(JSONB, server_default="{}")
+    data_hash: Mapped[str] = mapped_column(String(64))
+    amount: Mapped[Decimal | None] = mapped_column(Montant)
+    period_month: Mapped[date | None] = mapped_column(Date)
+    reservation_id: Mapped[int | None] = mapped_column(ForeignKey("reservation.id"))
+    expense_id: Mapped[int | None] = mapped_column(ForeignKey("expense.id"))
+    statement_id: Mapped[int | None] = mapped_column(ForeignKey("concierge_statement.id"))
+    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolution_note: Mapped[str | None] = mapped_column(Text)

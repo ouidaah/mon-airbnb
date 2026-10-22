@@ -17,7 +17,7 @@ En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/
 
 **Incident évité pendant le déploiement** : les scripts du serveur lisaient `.env` comme un script shell ; les valeurs de relance (« Fortuné TOUPE <…> », « Alex Cahon ») le rendaient illisible — la sauvegarde nocturne aurait échoué. Valeurs mises entre guillemets et scripts corrigés pour ne lire que les variables utiles (sauvegarde et restauration revérifiées).
 
-Tests : 133 backend + 13 frontend.
+Tests : 125 backend + 13 frontend *(le décompte « 133 » annoncé initialement était erroné)*.
 
 ## Bilan du Sprint 3 (22/10/2026, validé)
 

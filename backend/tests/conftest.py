@@ -12,9 +12,9 @@ URL = os.environ.get("TEST_DATABASE_URL")
 BACKEND = Path(__file__).parent.parent
 MOT_DE_PASSE = "Un-mot-de-passe-de-test-solide-2026"
 TABLES_MUTABLES = (
-    "import_row", "import_batch", "email_reminder", "airbnb_calendar_event", "calendar_sync", "calendar_block",
-    "concierge_statement_line", "expense_document", "expense", "money_movement", "payout", "reservation",
-    "concierge_statement", "document", "user_session", "login_attempt", "audit_log", "app_user",
+    "anomaly", "import_row", "import_batch", "email_reminder", "airbnb_calendar_event", "calendar_sync",
+    "calendar_block", "concierge_statement_line", "expense_document", "expense", "money_movement", "payout",
+    "reservation", "concierge_statement", "document", "user_session", "login_attempt", "audit_log", "app_user",
 )
 
 besoin_db = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL absente (exécuté en CI)")
@@ -54,6 +54,14 @@ def db_vide(base_migree, tmp_path, monkeypatch):
         c.execute(text("DELETE FROM expense_category WHERE system_key IS NULL"))
         c.execute(text("DELETE FROM supplier WHERE kind <> 'conciergerie'"))
         c.execute(text("UPDATE property SET ical_url_chiffre = NULL"))
+        # Le contrat de référence (migration 0008) est vidé en cascade avec les documents : on le recrée
+        c.execute(text("DELETE FROM contract_terms; DELETE FROM management_contract"))
+        c.execute(text("INSERT INTO management_contract (property_id, supplier_id, title, signed_on) "
+                       "SELECT p.id, s.id, 'Contrat de test', DATE '2025-09-05' FROM property p, supplier s "
+                       "WHERE s.kind = 'conciergerie' ORDER BY p.id, s.id LIMIT 1"))
+        c.execute(text("INSERT INTO contract_terms (contract_id, effective_from, commission_rate, commission_base, "
+                       "investment_value, report_delay_days, tolerance_amount, change_reason) SELECT id, "
+                       "DATE '2025-09-05', 0.20, 'benefice_periode', 10607130, 45, 1, 'test' FROM management_contract"))
     yield base_migree
     _reinitialiser_caches()
 

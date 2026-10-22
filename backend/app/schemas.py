@@ -116,7 +116,7 @@ class CompteRenduIn(BaseModel):
     period_start: date
     period_end: date
     received_on: date | None = None
-    commission_rate: Taux = Decimal("0.20")
+    commission_rate: Taux | None = None  # par défaut : taux du contrat en vigueur au début de la période
     sejours: list[SejourDeclare] = []
     charges: list[ChargeDeclaree] = []
     declare: TotauxDeclares = TotauxDeclares()

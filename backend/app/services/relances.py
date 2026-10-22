@@ -36,7 +36,11 @@ def relance_due(db: Session, aujourd_hui: date) -> Relance | None:
     dernier = db.scalar(select(ConciergeStatement).order_by(ConciergeStatement.period_end.desc()))
     if dernier is None:
         return None
-    echeance = dernier.period_end + timedelta(days=settings.relance_delai_jours)
+    from app.services.contrat import conditions_applicables  # délai du contrat, sinon réglage par défaut
+
+    conditions = conditions_applicables(db, dernier.period_end)
+    delai = conditions.report_delay_days if conditions else settings.relance_delai_jours
+    echeance = dernier.period_end + timedelta(days=delai)
     if aujourd_hui <= echeance:
         return None
     derniere_relance = db.scalar(select(func.max(EmailReminder.sent_at)).where(

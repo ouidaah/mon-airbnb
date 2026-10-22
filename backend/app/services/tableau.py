@@ -36,8 +36,8 @@ DEFINITIONS = {
     "depenses": ("Dépenses d'exploitation", "Charges courantes rattachées à la période (ménage, linge, eau, internet, "
                  "réparations…), commission et loyer exclus. Une facture couvrant plusieurs mois est répartie au "
                  "prorata des jours."),
-    "commission": ("Commission de la conciergerie", "Commission annoncée dans chaque compte rendu (20 % du bénéfice, "
-                   "article 6 du contrat), répartie sur la période du compte rendu."),
+    "commission": ("Commission de la conciergerie", "Commission annoncée dans chaque compte rendu (taux du contrat "
+                   "appliqué au bénéfice), répartie sur la période du compte rendu."),
     "investissements": ("Investissements", "Achats d'équipement et travaux. Ils n'entrent pas dans le résultat "
                         "d'exploitation, mais sortent bien de la trésorerie."),
     "resultat": ("Résultat d'exploitation estimé", "Revenu net − dépenses d'exploitation (loyer compris) − commission. "

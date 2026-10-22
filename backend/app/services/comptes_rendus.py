@@ -183,10 +183,18 @@ def creer(db: Session, donnees: CompteRenduIn, *, user_id: int | None = None, ip
         raise HTTPException(409, f"Le compte rendu n°{donnees.number} existe déjà.")
     conciergerie = _conciergerie(db)
     d = donnees.declare
+    taux = donnees.commission_rate
+    if taux is None:
+        from app.services.contrat import conditions_applicables  # import local : dépendance circulaire
+
+        conditions = conditions_applicables(db, donnees.period_start)
+        if conditions is None:
+            raise HTTPException(422, "Aucun contrat enregistré : précisez le taux de commission.")
+        taux = conditions.commission_rate
     cr = ConciergeStatement(
         property_id=bien.id, supplier_id=conciergerie.id, number=donnees.number, period_start=donnees.period_start,
         period_end=donnees.period_end, received_on=donnees.received_on, currency=bien.default_currency,
-        commission_rate=donnees.commission_rate, notes=donnees.notes,
+        commission_rate=taux, notes=donnees.notes,
         declared_revenue=d.revenue, declared_expenses=d.expenses, declared_profit=d.profit,
         declared_commission=d.commission, declared_owner_amount=d.owner_amount,
         declared_cumulative_revenue=d.cumulative_revenue, declared_cumulative_profit=d.cumulative_profit,
@@ -268,10 +276,13 @@ def detail(db: Session, cr: ConciergeStatement, cumuls: tuple[Decimal, Decimal] 
 
 def tous(db: Session, avec_lignes: bool = False) -> list[CompteRenduOut]:
     """Tous les comptes rendus dans l'ordre, avec contrôle des lignes cumulées."""
-    valeur = Decimal(10607130)  # article 8 du contrat (à déplacer dans le contrat au Sprint 5)
+    from app.services.contrat import conditions_applicables  # import local : dépendance circulaire
+
     ca = parts = Decimal(0)
     resultat = []
     for cr in db.scalars(select(ConciergeStatement).order_by(ConciergeStatement.number)):
+        conditions = conditions_applicables(db, cr.period_start)
+        valeur = conditions.investment_value if conditions else None
         d = detail(db, cr, avec_lignes=avec_lignes)
         ca += d.chiffre_affaires
         parts += cr.declared_owner_amount if cr.declared_owner_amount is not None else d.part_proprietaire_theorique

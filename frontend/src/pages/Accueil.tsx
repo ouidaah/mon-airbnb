@@ -13,6 +13,8 @@ export default function Accueil() {
   const sansPiece = useApi<{ nombre: number }>("/api/depenses?sans_justificatif=true");
   const controle = useApi<{ imports: number; synthese: Record<string, { libelle: string; nombre: number }> }>(
     "/api/rapprochement/airbnb");
+  const points = useApi<{ gravite: string }[]>("/api/anomalies");
+  const importants = points.donnees?.filter((a) => a.gravite === "important").length ?? 0;
   const aVerifier = Object.entries(controle.donnees?.synthese ?? {}).filter(([cle]) => A_VERIFIER.includes(cle));
   const s = solde.donnees;
   const dernier = comptes.donnees?.at(-1);
@@ -51,6 +53,15 @@ export default function Accueil() {
       </Etat>
 
       {s && comptes.donnees && comptes.donnees.length > 0 && <WidgetEcarts comptes={comptes.donnees} solde={s} />}
+
+      <Link to="/anomalies" className="carte lien-carte carte-alerte" aria-label="Points à vérifier">
+        <div className="ligne-titre">
+          <h2>Points à vérifier</h2>
+          <span className="chiffre-cle">{points.donnees?.length ?? "…"}</span>
+        </div>
+        {importants > 0 && <Badge ton="alerte">{importants} important(s)</Badge>}
+        <p className="discret">Comptes rendus, Airbnb, calendrier, justificatifs, retards : tout au même endroit, avec un message prêt pour la conciergerie.</p>
+      </Link>
 
       <section className="grille">
         <Link to="/comptes-rendus" className="carte lien-carte">

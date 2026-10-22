@@ -9,7 +9,17 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import __version__
-from app.api import auth, calendrier, conciergerie, depenses, imports, referentiels, reservations, tableau
+from app.api import (
+    auth,
+    calendrier,
+    conciergerie,
+    controle,
+    depenses,
+    imports,
+    referentiels,
+    reservations,
+    tableau,
+)
 from app.core.config import get_settings
 from app.core.db import get_session
 
@@ -29,7 +39,7 @@ app = FastAPI(
 ROUTES_PUBLIQUES = {"/api/health", "/api/auth/login", "/api/docs", "/api/openapi.json", "/api/docs/oauth2-redirect"}
 
 app.include_router(auth.public)
-for module in (auth, referentiels, conciergerie, depenses, reservations, tableau, calendrier, imports):
+for module in (auth, referentiels, conciergerie, depenses, reservations, tableau, calendrier, imports, controle):
     app.include_router(module.protege if module is auth else module.router)
 
 

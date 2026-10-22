@@ -1,0 +1,135 @@
+import { type FormEvent, useState } from "react";
+import { Link } from "react-router-dom";
+
+import { Champ, Erreur, Etat } from "../components/ui";
+import { api } from "../lib/api";
+import { formaterDate } from "../lib/format";
+import { depuisCentimes, formaterMontant, versCentimes } from "../lib/montants";
+import { useApi } from "../lib/useApi";
+
+type Version = {
+  effective_from: string;
+  effective_to: string | null;
+  commission_rate: string;
+  commission_base: string;
+  investment_value: string | null;
+  report_delay_days: number;
+  approval_threshold: string | null;
+  cleaning_fee_per_stay: string | null;
+  change_reason: string;
+};
+type Contrat = { titre: string; signe_le: string | null; notes: string | null; versions: Version[] } | null;
+const BASES: Record<string, string> = { benefice_periode: "bénéfice de la période", brut: "revenu brut", net_airbnb: "revenu net Airbnb" };
+
+/** "0.2000" → "20" ; "0.1250" → "12,5" (calcul en entiers, jamais en flottants). */
+export function pourcent(taux: string): string {
+  const [entier, decimales = ""] = taux.split(".");
+  const dixMilliemes = BigInt(entier) * 10000n + BigInt(decimales.padEnd(4, "0").slice(0, 4));
+  const reste = (dixMilliemes % 100n).toString().padStart(2, "0").replace(/0+$/, "");
+  return `${dixMilliemes / 100n}${reste ? "," + reste : ""}`;
+}
+
+/** "20" ou "12,5" (pour cent) → "0.2000" ; null si invalide ou hors de 0 à 100. */
+export function tauxDepuisPourcent(saisie: string): string | null {
+  const centiemes = versCentimes(saisie); // 12,5 → 1250
+  if (centiemes === null || centiemes < 0n || centiemes > 10000n) return null;
+  return `${centiemes / 10000n}.${(centiemes % 10000n).toString().padStart(4, "0")}`;
+}
+
+function montantOuNull(v: string): string | null {
+  if (!v.trim()) return null;
+  const c = versCentimes(v);
+  if (c === null) throw new Error(`Montant illisible : « ${v} »`);
+  return depuisCentimes(c);
+}
+
+export default function Contrat() {
+  const { donnees: c, erreur, chargement, recharger } = useApi<Contrat>("/api/contrat");
+  const actuelle = c?.versions[0];
+  const [ouvert, setOuvert] = useState(false);
+  const [f, setF] = useState({ effective_from: "", taux: "", delai: "", investissement: "", seuil: "", menage: "", motif: "" });
+  const [erreurForm, setErreurForm] = useState<string | null>(null);
+  const maj = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+
+  const soumettre = async (e: FormEvent) => {
+    e.preventDefault();
+    setErreurForm(null);
+    try {
+      const taux = tauxDepuisPourcent(f.taux);
+      if (taux === null) throw new Error("Taux de commission entre 0 et 100 %.");
+      await api("/api/contrat/conditions", {
+        methode: "POST",
+        corps: {
+          effective_from: f.effective_from, commission_rate: taux,
+          commission_base: actuelle?.commission_base ?? "benefice_periode", report_delay_days: Number(f.delai),
+          investment_value: montantOuNull(f.investissement), approval_threshold: montantOuNull(f.seuil),
+          cleaning_fee_per_stay: montantOuNull(f.menage), change_reason: f.motif,
+        },
+      });
+      setOuvert(false);
+      recharger();
+    } catch (err) {
+      setErreurForm((err as Error).message);
+    }
+  };
+
+  const ouvrir = () => {
+    if (actuelle) {
+      setF({ effective_from: "", taux: pourcent(actuelle.commission_rate), delai: String(actuelle.report_delay_days),
+        investissement: actuelle.investment_value ?? "", seuil: actuelle.approval_threshold ?? "", menage: actuelle.cleaning_fee_per_stay ?? "", motif: "" });
+    }
+    setOuvert(true);
+  };
+
+  return (
+    <>
+      <p><Link to="/parametres">← Plus</Link></p>
+      <h1>Contrat de conciergerie</h1>
+      <Etat chargement={chargement} erreur={erreur} vide={c === null && "Aucun contrat enregistré."}>
+        {c && actuelle && (
+          <>
+            <section className="carte" aria-label="Conditions en vigueur">
+              <h2>{c.titre}</h2>
+              <p className="discret">Signé le {formaterDate(c.signe_le)}{c.notes && ` — ${c.notes}`}</p>
+              <dl className="details details-empilees">
+                <dt>Commission</dt><dd>{pourcent(actuelle.commission_rate)} % du {BASES[actuelle.commission_base]}</dd>
+                <dt>Délai du compte rendu</dt><dd>{actuelle.report_delay_days} jours après la fin de la période</dd>
+                <dt>Valeur de l'investissement</dt><dd>{formaterMontant(actuelle.investment_value)}</dd>
+                <dt>Seuil d'accord préalable</dt><dd>{actuelle.approval_threshold ? formaterMontant(actuelle.approval_threshold) : "non convenu"}</dd>
+                <dt>Tarif du ménage par séjour</dt><dd>{actuelle.cleaning_fee_per_stay ? formaterMontant(actuelle.cleaning_fee_per_stay) : "non convenu"}</dd>
+                <dt>En vigueur depuis</dt><dd>{formaterDate(actuelle.effective_from)}</dd>
+              </dl>
+              {!ouvert && <button onClick={ouvrir}>Enregistrer un avenant</button>}
+            </section>
+            {ouvert && (
+              <form className="carte grille-champs" onSubmit={soumettre} aria-label="Nouvel avenant">
+                <h2 className="pleine-largeur">Nouvel avenant</h2>
+                <p className="discret pleine-largeur">Les nouvelles conditions s'appliquent à partir de leur date d'effet ; le passé n'est jamais recalculé.</p>
+                <Champ libelle="Date d'effet"><input type="date" value={f.effective_from} onChange={maj("effective_from")} required /></Champ>
+                <Champ libelle="Commission (%)"><input inputMode="decimal" value={f.taux} onChange={maj("taux")} required /></Champ>
+                <Champ libelle="Délai du compte rendu (jours)"><input type="number" min={1} max={365} value={f.delai} onChange={maj("delai")} required /></Champ>
+                <Champ libelle="Valeur de l'investissement (FCFA)"><input inputMode="numeric" value={f.investissement} onChange={maj("investissement")} /></Champ>
+                <Champ libelle="Seuil d'accord préalable (FCFA)" aide="Vide si non convenu"><input inputMode="numeric" value={f.seuil} onChange={maj("seuil")} /></Champ>
+                <Champ libelle="Tarif du ménage par séjour (FCFA)" aide="Vide si non convenu"><input inputMode="numeric" value={f.menage} onChange={maj("menage")} /></Champ>
+                <Champ libelle="Motif (ex. avenant du …)"><input value={f.motif} onChange={maj("motif")} required minLength={3} /></Champ>
+                <Erreur message={erreurForm} />
+                <button type="submit">Enregistrer l'avenant</button>
+                <button type="button" className="secondaire" onClick={() => setOuvert(false)}>Abandonner</button>
+              </form>
+            )}
+            <section className="carte">
+              <h2>Historique</h2>
+              <ul className="lignes">
+                {c.versions.map((v) => (
+                  <li key={v.effective_from}>
+                    <span>{formaterDate(v.effective_from)} → {v.effective_to ? formaterDate(v.effective_to) : "aujourd'hui"} · {pourcent(v.commission_rate)} %, {v.report_delay_days} j<br /><small className="discret">{v.change_reason}</small></span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </>
+        )}
+      </Etat>
+    </>
+  );
+}

@@ -10,7 +10,10 @@ import Depense from "./pages/Depense";
 import Depenses from "./pages/Depenses";
 import NouveauCompteRendu from "./pages/NouveauCompteRendu";
 import Parametres from "./pages/Parametres";
+import Anomalies from "./pages/Anomalies";
+import Contrat from "./pages/Contrat";
 import Imports from "./pages/Imports";
+import RapportMensuel from "./pages/RapportMensuel";
 import Rapprochement from "./pages/Rapprochement";
 import Reservations from "./pages/Reservations";
 import TableauDeBord from "./pages/TableauDeBord";
@@ -69,6 +72,9 @@ export default function App() {
           <Route path="/versements" element={<Versements />} />
           <Route path="/imports" element={<Imports />} />
           <Route path="/rapprochement" element={<Rapprochement />} />
+          <Route path="/anomalies" element={<Anomalies />} />
+          <Route path="/contrat" element={<Contrat />} />
+          <Route path="/rapport" element={<RapportMensuel />} />
           <Route path="/parametres" element={<Parametres utilisateur={session.username} onDeconnexion={deconnecter} />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

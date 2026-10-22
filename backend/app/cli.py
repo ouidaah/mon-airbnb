@@ -6,6 +6,8 @@
     docker compose exec api python -m app.cli importer-depenses /chemin/reprise.json /chemin/justificatifs
     docker compose exec api python -m app.cli synchroniser-calendrier      (lancé chaque matin par cron)
     docker compose exec api python -m app.cli relancer-compte-rendu [--essai]   (cron quotidien)
+    docker compose exec api python -m app.cli detecter-anomalies                (cron quotidien)
+    docker compose exec api python -m app.cli envoyer-rapport-mensuel [--mois AAAA-MM] [--essai]  (cron le 15)
 
 Le mot de passe est toujours saisi de façon masquée (getpass) : jamais en argument, donc jamais dans
 l'historique du shell ni dans la liste des processus.
@@ -125,6 +127,31 @@ def relancer_compte_rendu(essai: bool) -> int:
     return 1 if "erreur" in resultat.split("\n")[0] else 0
 
 
+def detecter_anomalies() -> int:
+    from sqlalchemy.orm import Session
+
+    from app.services.anomalies import detecter
+
+    with Session(get_engine()) as db:
+        bilan = detecter(db)
+        db.commit()
+    print(f"{datetime.now(UTC):%Y-%m-%d %H:%M} anomalies : {bilan}")
+    return 0
+
+
+def envoyer_rapport_mensuel(mois: str | None, essai: bool) -> int:
+    from datetime import date
+
+    from sqlalchemy.orm import Session
+
+    from app.services import rapports
+
+    annee, numero = (int(mois[:4]), int(mois[5:7])) if mois else rapports.mois_precedent(date.today())
+    with Session(get_engine()) as db:
+        print(f"{datetime.now(UTC):%Y-%m-%d %H:%M} {rapports.envoyer(db, annee, numero, essai=essai)}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commandes = parser.add_subparsers(dest="commande", required=True)
@@ -137,11 +164,19 @@ def main(argv: list[str] | None = None) -> int:
     dep.add_argument("chemin")
     dep.add_argument("dossier", help="dossier contenant les justificatifs cités dans le JSON")
     commandes.add_parser("synchroniser-calendrier", help="lire le calendrier Airbnb (export iCal)")
+    commandes.add_parser("detecter-anomalies", help="mettre à jour le registre des anomalies")
+    rap = commandes.add_parser("envoyer-rapport-mensuel", help="envoyer le rapport du mois au propriétaire")
+    rap.add_argument("--mois", help="AAAA-MM (par défaut : mois précédent)")
+    rap.add_argument("--essai", action="store_true")
     rel = commandes.add_parser("relancer-compte-rendu", help="relancer la conciergerie si le délai est dépassé")
     rel.add_argument("--essai", action="store_true", help="affiche le message sans rien envoyer")
     args = parser.parse_args(argv)
     if args.commande == "create-admin":
         return create_admin(args.username, args.reset_password)
+    if args.commande == "detecter-anomalies":
+        return detecter_anomalies()
+    if args.commande == "envoyer-rapport-mensuel":
+        return envoyer_rapport_mensuel(args.mois, args.essai)
     if args.commande == "relancer-compte-rendu":
         return relancer_compte_rendu(args.essai)
     if args.commande == "synchroniser-calendrier":

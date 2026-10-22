@@ -1,10 +1,12 @@
 from app.models.base import Base
 from app.models.metier import (
     AirbnbCalendarEvent,
+    Anomaly,
     CalendarBlock,
     CalendarSync,
     ConciergeStatement,
     ConciergeStatementLine,
+    ContractTerms,
     Document,
     Expense,
     ExpenseCategory,
@@ -12,6 +14,7 @@ from app.models.metier import (
     ImportBatch,
     ImportRow,
     LoginAttempt,
+    ManagementContract,
     MoneyMovement,
     Payout,
     Reservation,
@@ -22,6 +25,7 @@ from app.models.socle import AppUser, AuditLog, Currency, Property
 
 __all__ = [
     "AirbnbCalendarEvent",
+    "Anomaly",
     "AppUser",
     "AuditLog",
     "Base",
@@ -29,6 +33,7 @@ __all__ = [
     "CalendarSync",
     "ConciergeStatement",
     "ConciergeStatementLine",
+    "ContractTerms",
     "Currency",
     "Document",
     "Expense",
@@ -37,6 +42,7 @@ __all__ = [
     "ImportBatch",
     "ImportRow",
     "LoginAttempt",
+    "ManagementContract",
     "MoneyMovement",
     "Payout",
     "Property",
