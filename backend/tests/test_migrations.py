@@ -5,6 +5,7 @@ import os
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
@@ -51,4 +52,5 @@ def test_health_avec_base(alembic_cfg):
     from app.main import app
     reponse = TestClient(app).get("/api/health")
     assert reponse.status_code == 200
-    assert reponse.json() == {"status": "ok", "version": "0.1.0", "database": "ok", "migration": "0002"}
+    derniere = ScriptDirectory.from_config(alembic_cfg).get_current_head()
+    assert reponse.json() == {"status": "ok", "version": "0.1.0", "database": "ok", "migration": derniere}

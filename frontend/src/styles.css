@@ -139,3 +139,34 @@ fieldset { border: 1px solid var(--bordure); border-radius: 8px; margin: 0 0 0.7
 
 .connexion { max-width: 24rem; margin: 3rem auto; padding: 0 16px; }
 .connexion form { display: flex; flex-direction: column; gap: 0.75rem; }
+
+/* Tableau de bord — couleurs de séries : palette validée (dataviz, daltonisme), clair et sombre */
+:root { --serie-1: #2a78d6; --serie-2: #eb6834; --grille: #e4e3dd; }
+@media (prefers-color-scheme: dark) { :root { --serie-1: #3987e5; --serie-2: #d95926; --grille: #34342f; } }
+
+.grille-tuiles { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); margin-bottom: 1rem; }
+.tuile { background: var(--surface); border: 1px solid var(--bordure); border-radius: var(--rayon); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.tuile-libelle { font-size: 0.85rem; color: var(--discret); }
+.tuile-valeur { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.tuile .badge { align-self: flex-start; }
+.tuile details summary, .graphique details summary { font-size: 0.8rem; color: var(--accent); cursor: pointer; }
+.tuile details p { font-size: 0.85rem; color: var(--discret); margin: 0.35rem 0 0; }
+
+.graphique { background: var(--surface); border: 1px solid var(--bordure); border-radius: var(--rayon); padding: 1rem; margin: 0 0 1rem; }
+.graphique figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
+.graphique svg { width: 100%; max-width: 640px; height: auto; display: block; }
+.legende { display: flex; gap: 0.75rem; font-size: 0.85rem; color: var(--discret); }
+.legende span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.pastille { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; }
+.pastille.serie-1 { background: var(--serie-1); } .pastille.serie-2 { background: var(--serie-2); }
+svg .serie-1 { fill: var(--serie-1); } svg .serie-2 { fill: var(--serie-2); }
+svg .incomplet path { fill-opacity: 0.45; }
+svg .axe { stroke: var(--grille); stroke-width: 1; }
+svg .etiquette { font-size: 22px; fill: var(--discret); }
+svg path:hover { fill-opacity: 0.8; }
+.graphique table { margin-top: 0.5rem; font-size: 0.85rem; }
+
+.barres-h { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.barres-h li { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr auto; gap: 0.5rem; align-items: center; font-size: 0.9rem; }
+.barres-h-piste svg { width: 100%; height: 0.8rem; display: block; }
+@media (max-width: 480px) { .barres-h li { grid-template-columns: 1fr auto; } .barres-h-piste { grid-column: 1 / -1; grid-row: 2; } }

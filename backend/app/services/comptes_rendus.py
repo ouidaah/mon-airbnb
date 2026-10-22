@@ -8,7 +8,7 @@ Un compte rendu saisi crée, dans une seule transaction :
 
 import json
 import unicodedata
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from fastapi import HTTPException
@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.domain.calculs import controler_compte_rendu, nuits
+from app.domain.calculs import controler_compte_rendu, nuits, tronquer
 from app.models import (
     ConciergeStatement,
     ConciergeStatementLine,
@@ -115,12 +115,34 @@ def _creer_charge(db: Session, cr: ConciergeStatement, conciergerie: Supplier, c
     depense = Expense(
         property_id=cr.property_id, category_id=categorie.id, supplier_id=conciergerie.id, label=c.label,
         expense_date=cr.period_end, payment_date=cr.period_end, service_period_start=cr.period_start,
-        service_period_end=cr.period_end, amount_total=c.amount, currency=cr.currency,
+        service_period_end=_fin_incluse(cr), amount_total=c.amount, currency=cr.currency,
         payment_method="paye_par_conciergerie", status="paye", statement_id=cr.id, origin="compte_rendu",
         comments=c.note or f"Déclarée dans le compte rendu n°{cr.number} ; date précise non indiquée.")
     db.add(depense)
     db.flush()
     return depense
+
+
+def _fin_incluse(cr: ConciergeStatement) -> date:
+    """Les comptes rendus se suivent (06/10 → 05/11, puis 05/11 → 05/12) : le dernier jour appartient au suivant."""
+    return cr.period_end - timedelta(days=1)
+
+
+def _creer_commission(db: Session, cr: ConciergeStatement, conciergerie: Supplier, montant: Decimal) -> None:
+    """Commission annoncée (ou, à défaut, recalculée) enregistrée comme dépense du compte rendu (D9)."""
+    if montant <= 0:
+        return
+    categorie = db.scalar(select(ExpenseCategory).where(ExpenseCategory.system_key == "commission_conciergerie"))
+    depense = Expense(
+        property_id=cr.property_id, category_id=categorie.id, supplier_id=conciergerie.id,
+        label=f"Commission conciergerie – compte rendu n°{cr.number}", expense_date=cr.period_end,
+        payment_date=cr.period_end, service_period_start=cr.period_start, service_period_end=_fin_incluse(cr),
+        amount_total=montant, currency=cr.currency, payment_method="retenu_sur_reversement", status="paye",
+        statement_id=cr.id, origin="compte_rendu",
+        comments="Commission annoncée dans le compte rendu (article 6 du contrat : 20 % du bénéfice).")
+    db.add(depense)
+    db.flush()
+    cr.commission_expense_id = depense.id
 
 
 def creer(db: Session, donnees: CompteRenduIn, *, user_id: int | None = None, ip: str | None = None
@@ -154,6 +176,13 @@ def creer(db: Session, donnees: CompteRenduIn, *, user_id: int | None = None, ip
             amount_as_written=charge.amount, expense_id=depense.id if depense else None,
             note=None if depense else "Montant non renseigné dans le compte rendu"))
     db.flush()
+    if d.commission is not None:
+        commission = d.commission
+    else:
+        controle = controler_compte_rendu([s.amount for s in donnees.sejours],
+                                          [c.amount or Decimal(0) for c in donnees.charges], cr.commission_rate)
+        commission = tronquer(controle.commission_theorique)
+    _creer_commission(db, cr, conciergerie, commission)
     journaliser(db, "compte_rendu_cree", user_id=user_id, ip=ip, entite=cr, apres=instantane(cr))
     return cr
 

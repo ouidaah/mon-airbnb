@@ -15,6 +15,7 @@ from app.api.deps import Contexte, contexte
 from app.core.config import get_settings
 from app.models import (
     AuditLog,
+    ConciergeStatement,
     Currency,
     Document,
     Expense,
@@ -88,7 +89,9 @@ def lister(du: date | None = None, au: date | None = None, categorie_id: int | N
     if compte_rendu_id:
         requete = requete.where(Expense.statement_id == compte_rendu_id)
     if sans_justificatif:
-        requete = requete.where(~exists().where(ExpenseDocument.expense_id == Expense.id))
+        # La commission générée est justifiée par le compte rendu lui-même
+        requete = requete.where(~exists().where(ExpenseDocument.expense_id == Expense.id),
+                                ~exists().where(ConciergeStatement.commission_expense_id == Expense.id))
     depenses = ctx.db.scalars(requete).all()
     totaux: dict[str, Decimal] = {}
     for d in depenses:

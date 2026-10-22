@@ -11,13 +11,15 @@ import Depenses from "./pages/Depenses";
 import NouveauCompteRendu from "./pages/NouveauCompteRendu";
 import Parametres from "./pages/Parametres";
 import Reservations from "./pages/Reservations";
+import TableauDeBord from "./pages/TableauDeBord";
 import Versements from "./pages/Versements";
 
 type Session = { username: string; csrf_token: string };
 
 const NAVIGATION = [
   { vers: "/", libelle: "Accueil", icone: "⌂" },
-  { vers: "/comptes-rendus", libelle: "Comptes rendus", icone: "▤" },
+  { vers: "/tableau", libelle: "Tableau", icone: "▥" },
+  { vers: "/comptes-rendus", libelle: "Comptes", icone: "▤" },
   { vers: "/depenses", libelle: "Dépenses", icone: "₣" },
   { vers: "/reservations", libelle: "Séjours", icone: "▦" },
   { vers: "/parametres", libelle: "Plus", icone: "⋯" },
@@ -55,6 +57,7 @@ export default function App() {
       <main className="contenu">
         <Routes>
           <Route path="/" element={<Accueil />} />
+          <Route path="/tableau" element={<TableauDeBord />} />
           <Route path="/comptes-rendus" element={<ComptesRendus />} />
           <Route path="/comptes-rendus/nouveau" element={<NouveauCompteRendu />} />
           <Route path="/comptes-rendus/:id" element={<CompteRendu />} />

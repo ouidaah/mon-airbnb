@@ -57,7 +57,8 @@ def test_charges_classees_et_montant_manquant_signale(connecte, db_vide):
     depenses = connecte.get("/api/depenses", params={"compte_rendu_id": detail["id"]}).json()
     categories = {c["id"]: c["system_key"] for c in connecte.get("/api/categories").json()}
     assert {d["label"]: categories[d["category_id"]] for d in depenses["depenses"]} == {
-        "Draps et serviettes": "linge", "Entretien": "menage", "Isocèl": "internet"}
+        "Draps et serviettes": "linge", "Entretien": "menage", "Isocèl": "internet",
+        "Commission conciergerie – compte rendu n°7": "commission_conciergerie"}
 
 
 def test_solde_du_par_la_conciergerie(connecte, db_vide):

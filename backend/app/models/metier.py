@@ -114,6 +114,8 @@ class ConciergeStatement(Base):
     declared_remaining: Mapped[Decimal | None] = mapped_column(Montant)
     status: Mapped[str] = mapped_column(String(20), server_default="saisi")
     notes: Mapped[str | None] = mapped_column(Text)
+    # Dépense « commission » générée pour ce compte rendu (D9) ; use_alter : clés croisées avec expense
+    commission_expense_id: Mapped[int | None] = mapped_column(ForeignKey("expense.id", use_alter=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
