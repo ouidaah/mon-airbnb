@@ -1,16 +1,16 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 3 livré** (22/10/2026), en attente du lien iCal et de la validation.
+Statut : **Sprint 3 validé** (22/10/2026). Sprint 4 en attente (à la demande du propriétaire).
 
 En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/exploitation.md](docs/exploitation.md)
 
-## Bilan du Sprint 3 (22/10/2026)
+## Bilan du Sprint 3 (22/10/2026, validé)
 
 | # | Critère d'acceptation | Résultat |
 |---|---|---|
 | 1 | Blocages sans chevauchement ; nuit bloquée et occupée = occupée et signalée | ✅ contrainte en base + tests |
 | 2 | Taux d'occupation avec blocages qualifiés (exemple de février : 23 / 9) | ✅ tests du moteur |
-| 3 | Synchronisation idempotente, mises à jour, retraits, échec sans perte | ✅ tests sur flux simulé (ajout, modification, retrait d'un événement futur, erreur réseau, page non-iCal). ⏳ À confirmer sur votre vrai lien Airbnb |
+| 3 | Synchronisation idempotente, mises à jour, retraits, échec sans perte | ✅ tests sur flux simulé + **vrai lien Airbnb enregistré le 22/10/2026 : 2 synchronisations réussies**. Constat : l'export iCal ne contient que les dates à venir (1 blocage du 10/12/2026 au 10/01/2027) ; le passé se contrôle par l'export CSV |
 | 4 | Lien iCal absent des réponses, du journal et de Git | ✅ test (chiffré en base, masqué à l'écran, jamais journalisé) ; seuls les liens https d'Airbnb sont acceptés |
 | 5 | Recoupement chiffré et neutre | ✅ 4 types d'écarts testés |
 | 6 | Calendrier lisible sur iPhone | ✅ capture à 390 px |
