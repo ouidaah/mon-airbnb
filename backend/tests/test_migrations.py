@@ -51,4 +51,4 @@ def test_health_avec_base(alembic_cfg):
     from app.main import app
     reponse = TestClient(app).get("/api/health")
     assert reponse.status_code == 200
-    assert reponse.json() == {"status": "ok", "version": "0.1.0", "database": "ok", "migration": "0001"}
+    assert reponse.json() == {"status": "ok", "version": "0.1.0", "database": "ok", "migration": "0002"}

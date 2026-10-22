@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import __version__
+from app.api import auth, conciergerie, depenses, referentiels, reservations
 from app.core.config import get_settings
 from app.core.db import get_session
 
@@ -23,6 +24,13 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None if settings.is_production else "/api/openapi.json",
 )
+
+# Seules routes publiques : santé et connexion. Toutes les autres exigent une session (dépendance `contexte`).
+ROUTES_PUBLIQUES = {"/api/health", "/api/auth/login", "/api/docs", "/api/openapi.json", "/api/docs/oauth2-redirect"}
+
+app.include_router(auth.public)
+for module in (auth, referentiels, conciergerie, depenses, reservations):
+    app.include_router(module.protege if module is auth else module.router)
 
 
 @app.get("/api/health")

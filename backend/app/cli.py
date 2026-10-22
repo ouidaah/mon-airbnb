@@ -1,0 +1,98 @@
+"""Commandes d'administration, à lancer sur le serveur :
+
+    docker compose exec api python -m app.cli create-admin --username proprietaire
+    docker compose exec api python -m app.cli create-admin --username proprietaire --reset-password
+    docker compose exec api python -m app.cli importer-comptes-rendus /chemin/fichier.json
+
+Le mot de passe est toujours saisi de façon masquée (getpass) : jamais en argument, donc jamais dans
+l'historique du shell ni dans la liste des processus.
+"""
+
+import argparse
+import getpass
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlalchemy import select, update
+
+from app.core.db import get_engine
+from app.core.security import hacher, probleme_mot_de_passe
+from app.models import AppUser, UserSession
+from app.services.audit import journaliser
+
+
+def create_admin(username: str, reset_password: bool) -> int:
+    from sqlalchemy.orm import Session
+
+    username = username.strip().lower()
+    with Session(get_engine()) as db:
+        existant = db.scalar(select(AppUser).where(AppUser.username == username))
+        if reset_password and existant is None:
+            print(f"Aucun compte « {username} ».", file=sys.stderr)
+            return 1
+        if not reset_password and db.scalar(select(AppUser.id).limit(1)) is not None:
+            print("Un compte administrateur existe déjà (application à utilisateur unique). "
+                  "Utilisez --reset-password pour changer son mot de passe.", file=sys.stderr)
+            return 1
+        for _ in range(3):
+            mot_de_passe = getpass.getpass("Mot de passe (12 caractères minimum) : ")
+            if probleme := probleme_mot_de_passe(mot_de_passe, username):
+                print(probleme, file=sys.stderr)
+                continue
+            if getpass.getpass("Confirmation : ") != mot_de_passe:
+                print("Les deux saisies diffèrent.", file=sys.stderr)
+                continue
+            break
+        else:
+            return 1
+        if existant:
+            existant.password_hash = hacher(mot_de_passe)
+            existant.is_active = True
+            db.execute(update(UserSession).where(UserSession.user_id == existant.id,
+                                                 UserSession.revoked_at.is_(None)).values(revoked_at=_maintenant()))
+            journaliser(db, "mot_de_passe_reinitialise_cli", entite=existant)
+            print(f"Mot de passe de « {username} » réinitialisé ; toutes ses sessions sont fermées.")
+        else:
+            user = AppUser(username=username, password_hash=hacher(mot_de_passe))
+            db.add(user)
+            db.flush()
+            journaliser(db, "compte_cree_cli", entite=user)
+            print(f"Compte « {username} » créé.")
+        db.commit()
+    return 0
+
+
+def _maintenant() -> datetime:
+    return datetime.now(UTC)
+
+
+def importer_comptes_rendus(chemin: str) -> int:
+    from sqlalchemy.orm import Session
+
+    from app.services.comptes_rendus import importer_historique
+
+    with Session(get_engine()) as db:
+        resultat = importer_historique(db, Path(chemin).read_text("utf-8"))
+        db.commit()
+    for ligne in resultat:
+        print(ligne)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m app.cli")
+    commandes = parser.add_subparsers(dest="commande", required=True)
+    admin = commandes.add_parser("create-admin", help="créer le compte (ou réinitialiser son mot de passe)")
+    admin.add_argument("--username", required=True)
+    admin.add_argument("--reset-password", action="store_true")
+    imp = commandes.add_parser("importer-comptes-rendus", help="reprendre l'historique des comptes rendus (JSON)")
+    imp.add_argument("chemin")
+    args = parser.parse_args(argv)
+    if args.commande == "create-admin":
+        return create_admin(args.username, args.reset_password)
+    return importer_comptes_rendus(args.chemin)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

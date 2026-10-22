@@ -24,6 +24,30 @@ P1 : connexion, sessions, CSRF, limitation des tentatives, CLI `create-admin` ·
 P2 : TOTP · détection de doublons de facture à la saisie.
 **Acceptation (extraits)** : impossible d'accéder à une route ou à un fichier sans session (test automatisé sur chaque route) ; un montant `0.1+0.2` saisi donne exactement `0.30` ; une dépense annulée reste visible, avec son historique avant/après ; 6 échecs de connexion → blocage vérifié.
 
+### Plan détaillé du Sprint 1 (validé le 22/10/2026)
+
+| Lot | Contenu |
+|---|---|
+| 1a — Sécurité | Tables `user_session`, `login_attempt` ; Argon2id ; cookie de session HttpOnly/Secure/SameSite=Strict ; jeton CSRF sur toute requête modifiante ; blocage progressif (5 échecs) ; commande `create-admin` (saisie masquée) ; changement de mot de passe ; toutes les routes protégées par défaut |
+| 1b — Référentiels | Logement ; 14 catégories initiales avec leur nature (exploitation / investissement) ; fournisseurs (KEVIN GROUP) |
+| 1c — Comptes rendus | Saisie d'un compte rendu en un écran (séjours + charges + totaux déclarés) → crée réservations, mouvements et dépenses ; recalcul et écarts ; **reprise des 10 comptes rendus** ; **solde dû par la conciergerie** ; versements reçus |
+| 1d — Dépenses et justificatifs | Formulaire complet, statuts, annulation motivée, historique avant/après, contrôle de version ; dépôt PDF/JPG/PNG (signature binaire, 15 Mo, SHA-256), consultation authentifiée, photo depuis l'iPhone |
+| 1e — Réservations | Liste et formulaire « Revenu » (réservation + mouvements) ; non-chevauchement garanti par la base |
+| 1f — Interface | Connexion ; navigation adaptée à l'iPhone ; écrans des lots 1b à 1e |
+
+**Critères d'acceptation du Sprint 1**
+1. Sans session, **toutes** les routes de l'API (sauf `/api/health` et la connexion) répondent 401 ; un justificatif n'est jamais téléchargeable sans session (test automatique sur la liste complète des routes).
+2. Une requête modifiante sans jeton CSRF valide est refusée (403).
+3. Après 5 échecs de connexion, le compte est bloqué temporairement, même avec le bon mot de passe ; chaque tentative est journalisée.
+4. Aucun mot de passe en clair, ni dans le code, ni dans la base (hash Argon2id), ni dans l'historique du shell.
+5. Les 10 comptes rendus repris restituent exactement les totaux de l'audit : CA 4 679 389, charges 652 943, parts déclarées 3 221 158 ; les écarts du n°10 sont signalés à l'écran.
+6. Le solde dû par la conciergerie est affiché sur l'accueil et égal à Σ parts − Σ versements reçus.
+7. Une dépense annulée reste visible avec son motif ; toute modification est tracée avant/après dans le journal ; deux modifications concurrentes ne s'écrasent pas (409).
+8. Deux séjours actifs ne peuvent pas se chevaucher (refus explicite) ; un séjour annulé libère ses dates.
+9. Un fichier dont le contenu ne correspond pas à son extension est refusé ; un fichier identique déposé deux fois n'est stocké qu'une fois.
+10. Écrans utilisables sur un iPhone (375 px) : connexion, accueil, comptes rendus, dépenses, réservations.
+11. Montants exacts : aucune valeur `float` côté API, montants transmis en chaînes décimales.
+
 ## Sprint 2 — Tableau de bord et historique mensuel
 P1 : widget **« Solde dû par la conciergerie »** (cumul des parts annoncées − reversements reçus, avec ancienneté de la plus vieille somme due) · service de calcul (agrégats §2.2, rattachements §2.3, répartition au plus fort reste) · widgets financiers · filtres · définitions ⓘ · états vides et « données insuffisantes » · drill-down.
 P2 : graphiques (revenus/dépenses, résultat, catégories, coûts de gestion) · comparaison N-1.
