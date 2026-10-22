@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { Badge, Etat, Fiabilite, Montant } from "../components/ui";
+import WidgetEcarts from "../components/WidgetEcarts";
 import { formaterDate } from "../lib/format";
 import type { CompteRendu, Solde } from "../lib/types";
 import { useApi } from "../lib/useApi";
@@ -44,6 +45,8 @@ export default function Accueil() {
           </section>
         )}
       </Etat>
+
+      {s && comptes.donnees && comptes.donnees.length > 0 && <WidgetEcarts comptes={comptes.donnees} solde={s} />}
 
       <section className="grille">
         <Link to="/comptes-rendus" className="carte lien-carte">
