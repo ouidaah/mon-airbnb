@@ -83,6 +83,31 @@ P1 : calendrier mensuel et liste · blocages · contrainte de non-chevauchement 
 P2 : import iCal Airbnb (lecture seule) · graphique d'occupation.
 **Acceptation** : l'exemple de février §2.6 donne exactement 23 / 9 / 39,1 % ; un séjour à cheval sur deux mois n'est compté qu'une fois sur l'année.
 
+### Plan détaillé du Sprint 3 (proposé le 22/10/2026)
+
+**Adaptation à la situation réelle** : sans accès aux revenus Airbnb, le **calendrier Airbnb** est la seule source indépendante de la conciergerie. Son export iCal (fonction officielle d'Airbnb, accessible au co-hôte ayant accès au calendrier) donne, sans montants, les nuits **réservées** et **bloquées**. La conciergerie bloquant normalement sur Airbnb les dates des séjours « Agence » pour éviter les doubles réservations, le recoupement calendrier ↔ comptes rendus devient le **premier contrôle indépendant** de l'activité déclarée.
+
+| Lot | Contenu |
+|---|---|
+| 3a — Blocages | Table `calendar_block` (non-chevauchement en base) : usage propriétaire, travaux, non commercialisé (saisis par vous) ; « bloqué sur Airbnb » (importé, motif inconnu). Seuls les blocages que vous qualifiez réduisent les nuits réservables |
+| 3b — Synchronisation iCal Airbnb | Lien d'export conservé côté serveur comme un secret (jamais affiché en entier) ; lecture quotidienne + bouton « Synchroniser » ; aucun scraping, aucune connexion au compte Airbnb ; historique des synchronisations |
+| 3c — Recoupement | Pour chaque nuit : déclarée par la conciergerie ? réservée ou bloquée sur Airbnb ? → écarts neutres : « nuits réservées sur Airbnb sans séjour déclaré », « séjour déclaré sans trace dans le calendrier », « nuits bloquées sur Airbnb sans séjour Agence déclaré » |
+| 3d — Calendrier | Vue mensuelle (iPhone) : séjours par canal, blocages, nuits Airbnb, écarts ; vue liste ; saisie de blocage |
+| 3e — Occupation | Taux d'occupation tenant compte des blocages qualifiés ; durée moyenne des séjours ; délai entre séjours |
+
+**Décisions à valider**
+- **D11 — Lien iCal** : vous le récupérez dans Airbnb (Calendrier → Disponibilités → Synchroniser les calendriers → **Exporter le calendrier**) et vous le saisissez vous-même dans l'application (écran Paramètres) ; il n'est jamais transmis dans la conversation.
+- **D12 — Fréquence** : synchronisation automatique chaque jour à 6h + bouton manuel. *Recommandé.*
+- **D13 — Nuits bloquées sur Airbnb** : non comptées comme occupées ni comme indisponibles tant que vous ne les avez pas qualifiées ; signalées « à vérifier » quand aucun séjour Agence ne les explique. *Recommandé.*
+
+**Critères d'acceptation du Sprint 3**
+1. Un blocage ne peut pas chevaucher un autre blocage ; une nuit à la fois bloquée et occupée compte comme occupée et est signalée.
+2. Le taux d'occupation exclut les seules nuits bloquées qualifiées (usage propriétaire, travaux, non commercialisé) ; l'exemple de février du document 02 donne 23 / 9 / 39,1 %.
+3. La synchronisation iCal est idempotente (relancée, elle ne duplique rien) et met à jour les dates modifiées ou supprimées sur Airbnb ; un lien invalide ou injoignable produit un message clair, sans effacer les données précédentes.
+4. Le lien iCal n'apparaît ni dans les journaux, ni dans les réponses de l'API, ni dans Git.
+5. Le recoupement est testé sur des cas chiffrés (séjour non déclaré, séjour déclaré absent, blocage Agence) et formulé en termes neutres.
+6. Calendrier mensuel lisible sur iPhone (vérifié par capture à 390 px).
+
 ## Sprint 4 — Import CSV Airbnb et rapprochement
 P1 : adaptateurs construits sur **vos fichiers réels** (exports Airbnb transmis par la conciergerie **et** relevés ou rapports de la conciergerie) · import du relevé bancaire des reversements (source `vérifié`) · contrôle de recoupement : nuits déclarées / nuits du calendrier co-hôte · prévisualisation · doublons · réservations connues · rejets corrigeables · rapport · historique · annulation d'import · rapprochement versement ↔ mouvements · écarts de versement et de change.
 **Acceptation** : réimporter le même fichier crée 0 ligne ; la somme importée égale la somme du fichier (contrôle affiché) ; chaque ligne rejetée indique un motif lisible.
