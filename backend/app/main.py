@@ -1,0 +1,39 @@
+"""Point d'entrée de l'API Mon Airbnb."""
+
+import logging
+
+from fastapi import Depends, FastAPI
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app import __version__
+from app.core.config import get_settings
+from app.core.db import get_session
+
+logger = logging.getLogger("monairbnb")
+
+settings = get_settings()
+app = FastAPI(
+    title="Mon Airbnb",
+    version=__version__,
+    # Documentation interactive désactivée en production : application privée
+    docs_url=None if settings.is_production else "/api/docs",
+    redoc_url=None,
+    openapi_url=None if settings.is_production else "/api/openapi.json",
+)
+
+
+@app.get("/api/health")
+def health(session: Session = Depends(get_session)) -> JSONResponse:
+    """État de l'application et de la base. Ne révèle aucune donnée métier."""
+    try:
+        revision = session.execute(text("SELECT version_num FROM alembic_version")).scalar()
+        database = "ok"
+    except SQLAlchemyError:
+        logger.exception("Base de données indisponible")
+        revision, database = None, "indisponible"
+    body = {"status": "ok" if database == "ok" else "degrade", "version": __version__,
+            "database": database, "migration": revision}
+    return JSONResponse(body, status_code=200 if database == "ok" else 503)

@@ -1,0 +1,38 @@
+:root {
+  --fond: #f7f7f5;
+  --texte: #1c1c1a;
+  --discret: #6b6b66;
+  --alerte: #b42318;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--texte);
+  background: var(--fond);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fond: #161615;
+    --texte: #ececea;
+    --discret: #a3a39e;
+    --alerte: #f97066;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--fond);
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.sous-titre {
+  color: var(--discret);
+}
+
+.alerte {
+  color: var(--alerte);
+  font-weight: 600;
+}

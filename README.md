@@ -1,0 +1,38 @@
+# Mon Airbnb — application privée de pilotage locatif
+
+Statut : **Sprint 0 en cours.** Étapes 1 à 3 (socle local) terminées le 22/10/2026. Rien n'a encore été envoyé sur GitHub ni installé sur le VPS.
+
+## Documents de cadrage
+| # | Document |
+|---|---|
+| 0 | [État des lieux technique](docs/00-etat-des-lieux.md) |
+| 1 | [Cahier des charges fonctionnel](docs/01-cahier-des-charges.md) |
+| 2 | [Règles de calcul financier](docs/02-regles-de-calcul.md) |
+| 3 | [Modèle de données](docs/03-modele-de-donnees.md) |
+| 4 | [Architecture](docs/04-architecture.md) |
+| 5 | [Risques et dépendances](docs/05-risques.md) |
+| 6-7 | [Backlog des sprints et critères d'acceptation du Sprint 0](docs/06-backlog-sprints.md) |
+| — | [Analyse du contrat de conciergerie](docs/07-analyse-contrat-conciergerie.md) |
+| — | [Analyse du 1er compte rendu (oct.–nov. 2025)](docs/08-analyse-compte-rendu-1.md) |
+| — | [**Audit des comptes rendus 1 à 10**](docs/09-audit-comptes-rendus-1-a-10.md) |
+
+## Questions ouvertes (à trancher avant le développement)
+
+**Bloquantes**
+- **Q1.** ✅ *Réponse du 21/10/2026* : l'annonce est gérée par la conciergerie et le propriétaire est **co-hôte**. Le co-hôte **ne voit pas les revenus**. **La conciergerie reçoit les versements Airbnb** puis reverse au propriétaire (scénario 2 de [02-regles-de-calcul.md](docs/02-regles-de-calcul.md)). Reste à préciser : devise, compte, fréquence et document accompagnant les reversements (Q6).
+- **Q6.** ⚠️ *Réponse du 21/10/2026* : **aucun reversement reçu à ce jour** depuis le début de la gestion (octobre 2025). Le premier compte rendu annonce pourtant 337 966 FCFA dus au propriétaire. Reste à savoir si un versement a pu être fait à la co-propriétaire, et quel mode de paiement prévoir (article 7). Question initiale : comment la conciergerie vous reverse-t-elle l'argent (virement vers un compte en France ou au Bénin, Mobile Money…), à quelle fréquence, et avec quel document (relevé, tableau Excel, PDF) ?
+- **Q2.** ✅ Contrat KEVIN GROUP du 05/09/2025 fourni et analysé : voir [07-analyse-contrat-conciergerie.md](docs/07-analyse-contrat-conciergerie.md). Commission de 20 % des « bénéfices », sans tarif de ménage ni seuil.
+- **Q7.** Quelle est la date réelle de mise en publication de l'annonce ? Existe-t-il un état des lieux d'entrée et un exemplaire du contrat signé par KEVIN GROUP ? Les comptes rendus reçus jusqu'ici calculent-ils la commission sur le bénéfice (revenus − charges) ?
+- **Q3.** Pouvez-vous fournir des exports Airbnb réels (historique des transactions, versements, réservations), ainsi qu'un ou deux rapports de la conciergerie ? Ils sont indispensables pour construire les adaptateurs du Sprint 4.
+- **Q4.** À partir de quelle date faut-il reconstituer l'historique ?
+- **Q5.** La devise de référence est-elle bien le XOF ?
+
+**Décisions à valider** (ma recommandation figure en gras)
+- **D1.** ✅ *Validé le 21/10/2026* : emplacement `/apps/mon-airbnb`, port `127.0.0.1:8400`.
+- **D2.** ✅ *Validé le 22/10/2026* : rattachement mensuel des revenus au prorata des nuits ; date de référence de la commission = date d'arrivée (modifiable dans le contrat).
+- **D3.** ✅ *Créé le 22/10/2026* : **`monairbnb-zogbo.duckdns.org`** → 82.165.153.246 (résolution DNS vérifiée).
+- **D4.** ✅ *Validé le 21/10/2026* : dépôt GitHub **privé sur le compte personnel** du propriétaire (identifiant à communiquer). Déploiement par GitHub Actions.
+- **D5.** ✅ *Décidé le 22/10/2026* : **sauvegardes sur le VPS uniquement** (`/apps/mon-airbnb/backups`). Risque accepté : la perte du VPS entraîne celle des sauvegardes (voir risque T2). Atténuation : une commande documentée permet de rapatrier une copie sur le PC quand le propriétaire le souhaite.
+- **D6.** ❌ *Refusé le 21/10/2026* : pas de swap. Conséquence : les images sont **toujours construites sur GitHub** (jamais sur le VPS) et chaque conteneur a une limite de mémoire stricte.
+- **D7.** ✅ *Validé le 22/10/2026* : tests exécutés dans la CI GitHub (rien à installer sur le PC).
+- **D8.** ❌ *Refusé le 21/10/2026* : pas de double authentification. Compensations : mot de passe d'au moins 12 caractères, blocage progressif après 5 échecs, limitation au niveau de Nginx, journal des connexions.

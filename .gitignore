@@ -1,0 +1,25 @@
+# Secrets et données réelles : jamais dans Git
+.env
+*.env.local
+exemples/
+data/
+backups/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Frontend
+node_modules/
+frontend/dist/
+coverage/
+
+# Éditeurs et systèmes
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

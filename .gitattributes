@@ -1,0 +1,7 @@
+# Fins de ligne Unix pour tout ce qui s'exécute dans les conteneurs ou sur le VPS
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.docx binary
+*.xlsx binary
