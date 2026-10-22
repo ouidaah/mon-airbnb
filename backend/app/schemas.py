@@ -48,7 +48,7 @@ class CategorieOut(Sortie):
 
 class FournisseurIn(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=120)]
-    kind: Literal["conciergerie", "artisan", "fournisseur", "administration", "autre"] = "autre"
+    kind: Literal["conciergerie", "bailleur", "artisan", "fournisseur", "administration", "autre"] = "autre"
     contact: str | None = None
     notes: str | None = None
     is_active: bool = True

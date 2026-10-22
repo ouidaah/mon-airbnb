@@ -46,6 +46,7 @@
 6. **Accès co-hôte complet** en consultation, pour voir les revenus.
 7. **Mode de reversement** : compte, devise, frais bancaires à la charge de qui.
 8. Compléter l'adresse et les dates, obtenir un exemplaire **signé par les deux parties**, et une copie de l'état des lieux d'entrée.
+9. **Loyer** *(ajouté le 22/10/2026)* : le loyer de l'appartement est payé directement par le propriétaire, la conciergerie ne le déduit donc pas du « bénéfice » servant de base à sa commission. **Décision du propriétaire : régularisation à traiter plus tard avec la conciergerie.** En attendant, l'application enregistre le loyer comme charge du propriétaire (résultat et trésorerie), sans modifier le calcul de contrôle de la commission (base : comptes rendus).
 
 ## 7.4 Paramétrage retenu dans l'application (en attendant un avenant)
 

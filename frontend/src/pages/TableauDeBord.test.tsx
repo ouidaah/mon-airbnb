@@ -25,6 +25,10 @@ const REPONSE = {
   ],
   categories: [{ cle: "commission_conciergerie", nom: "Commission de conciergerie", nature: "exploitation", montant: "805287.00" }],
   avertissements: ["Mois sans compte rendu complet (données insuffisantes ou partielles) : 2026-09."],
+  investissement: {
+    mise_de_depart: "10607130.00", dont_caution: "960000.00", avant_le: "2025-10-06", parts_annoncees: "3221158.00",
+    versements_recus: "0", pct_annonce: "30.4", pct_recu: "0.0", definition: "Investissements avant l'ouverture.",
+  },
 };
 
 test("indicateurs, fiabilité, définitions, mois incomplets et tableau équivalent", async () => {
@@ -39,8 +43,17 @@ test("indicateurs, fiabilité, définitions, mois incomplets et tableau équival
   expect(screen.getByText(/2026-09\./)).toBeInTheDocument();
 
   const graphique = screen.getByRole("figure", { name: "Revenu net et charges par mois (FCFA)" });
-  expect(within(graphique).getAllByText("Dépenses + commission")).toHaveLength(2); // légende + en-tête du tableau
+  expect(within(graphique).getAllByText("Charges (loyer et commission compris)")).toHaveLength(2); // légende + en-tête du tableau
   expect(within(graphique).getByText("sep*")).toBeInTheDocument(); // mois incomplet signalé
   const lignes = within(graphique).getAllByRole("row");
   expect(lignes[2]).toHaveTextContent(/sept\. 2026 \*\s*26\s958\sFCFA/);
+});
+
+test("section investissement : mise de départ et part réellement récupérée", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(REPONSE) })));
+  render(<MemoryRouter><TableauDeBord /></MemoryRouter>);
+  const section = await screen.findByRole("region", { name: "Votre investissement" });
+  expect(section).toHaveTextContent(/Mise de départ \(avant le 06\/10\/2025\)\s*10\s607\s130\sFCFA/);
+  expect(section).toHaveTextContent(/selon les comptes rendus\s*3\s221\s158\sFCFA · 30,4 %/);
+  expect(section).toHaveTextContent(/Réellement récupéré \(versements reçus\)\s*0\sFCFA · 0,0 %/);
 });

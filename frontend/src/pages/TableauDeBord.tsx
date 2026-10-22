@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { BarresHorizontales, BarresMensuelles, type PointMensuel } from "../components/Graphiques";
 import { Badge, Etat } from "../components/ui";
+import { formaterDate } from "../lib/format";
 import { formaterMontant, versCentimes } from "../lib/montants";
 import { useApi } from "../lib/useApi";
 
@@ -20,6 +21,16 @@ type Tableau = {
   mois: PointMensuel[];
   categories: { cle: string; nom: string; nature: string; montant: string }[];
   avertissements: string[];
+  investissement: {
+    mise_de_depart: string;
+    dont_caution: string;
+    avant_le: string;
+    parts_annoncees: string;
+    versements_recus: string;
+    pct_annonce: string | null;
+    pct_recu: string | null;
+    definition: string;
+  } | null;
 };
 
 const FIABILITE: Record<Indicateur["fiabilite"], { texte: string; ton: "ok" | "attention" | "neutre" }> = {
@@ -30,7 +41,8 @@ const FIABILITE: Record<Indicateur["fiabilite"], { texte: string; ton: "ok" | "a
 };
 
 // Ordre de lecture : d'abord l'argent, puis l'activité, puis les points de contrôle
-const PRINCIPAUX = ["revenu_net", "commission", "depenses", "resultat", "versements_recus", "tresorerie"];
+const PRINCIPAUX = ["revenu_net", "commission", "depenses", "loyer", "resultat", "resultat_avant_loyer",
+  "versements_recus", "tresorerie"];
 const ACTIVITE = ["taux_occupation", "nuits_occupees", "revenu_par_nuit", "cout_menage_par_sejour", "couts_gestion",
   "investissements", "revenu_brut"];
 const CONTROLES = ["sans_justificatif", "a_verifier"];
@@ -54,6 +66,26 @@ function Tuile({ i }: { i: Indicateur }) {
         <p>{i.definition}</p>
       </details>
     </div>
+  );
+}
+
+function Investissement({ i }: { i: NonNullable<Tableau["investissement"]> }) {
+  const pct = (v: string | null) => (v == null ? "—" : `${v.replace(".", ",")} %`);
+  return (
+    <section className="carte" aria-label="Votre investissement">
+      <h2>Votre investissement</h2>
+      <dl className="details details-empilees">
+        <dt>Mise de départ (avant le {formaterDate(i.avant_le)})</dt>
+        <dd><strong>{formaterMontant(i.mise_de_depart)}</strong></dd>
+        <dt>dont caution (récupérable en fin de bail)</dt>
+        <dd>{formaterMontant(i.dont_caution)}</dd>
+        <dt>Récupéré selon les comptes rendus</dt>
+        <dd>{formaterMontant(i.parts_annoncees)} · {pct(i.pct_annonce)} <Badge ton="attention">Déclaré</Badge></dd>
+        <dt>Réellement récupéré (versements reçus)</dt>
+        <dd><strong>{formaterMontant(i.versements_recus)} · {pct(i.pct_recu)}</strong> <Badge ton="ok">Vérifié</Badge></dd>
+      </dl>
+      <details><summary>Définition</summary><p className="discret">{i.definition}</p></details>
+    </section>
   );
 }
 
@@ -115,7 +147,7 @@ export default function TableauDeBord() {
               titre="Revenu net et charges par mois (FCFA)"
               series={[
                 { cle: "revenu_net", libelle: "Revenu net", classe: "serie-1" },
-                { cle: "charges_totales", libelle: "Dépenses + commission", classe: "serie-2" },
+                { cle: "charges_totales", libelle: "Charges (loyer et commission compris)", classe: "serie-2" },
               ]}
               donnees={t.mois}
             />
@@ -128,6 +160,7 @@ export default function TableauDeBord() {
             <section className="grille-tuiles" aria-label="Activité">{tuiles(ACTIVITE)}</section>
             <BarresHorizontales titre="Répartition des dépenses (commission comprise)" donnees={t.categories} />
             <section className="grille-tuiles" aria-label="Contrôles">{tuiles(CONTROLES)}</section>
+            {t.investissement && <Investissement i={t.investissement} />}
           </>
         )}
       </Etat>

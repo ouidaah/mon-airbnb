@@ -3,6 +3,7 @@
     docker compose exec api python -m app.cli create-admin --username proprietaire
     docker compose exec api python -m app.cli create-admin --username proprietaire --reset-password
     docker compose exec api python -m app.cli importer-comptes-rendus /chemin/fichier.json
+    docker compose exec api python -m app.cli importer-depenses /chemin/reprise.json /chemin/justificatifs
 
 Le mot de passe est toujours saisi de façon masquée (getpass) : jamais en argument, donc jamais dans
 l'historique du shell ni dans la liste des processus.
@@ -80,6 +81,19 @@ def importer_comptes_rendus(chemin: str) -> int:
     return 0
 
 
+def importer_depenses(chemin: str, dossier: str) -> int:
+    from sqlalchemy.orm import Session
+
+    from app.services.reprise import importer_depenses as importer
+
+    with Session(get_engine()) as db:
+        resultat = importer(db, Path(chemin).read_text("utf-8"), Path(dossier))
+        db.commit()  # tout ou rien : une erreur sur une ligne annule l'ensemble
+    for ligne in resultat:
+        print(ligne)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commandes = parser.add_subparsers(dest="commande", required=True)
@@ -88,9 +102,14 @@ def main(argv: list[str] | None = None) -> int:
     admin.add_argument("--reset-password", action="store_true")
     imp = commandes.add_parser("importer-comptes-rendus", help="reprendre l'historique des comptes rendus (JSON)")
     imp.add_argument("chemin")
+    dep = commandes.add_parser("importer-depenses", help="reprendre un lot de dépenses avec justificatifs (JSON)")
+    dep.add_argument("chemin")
+    dep.add_argument("dossier", help="dossier contenant les justificatifs cités dans le JSON")
     args = parser.parse_args(argv)
     if args.commande == "create-admin":
         return create_admin(args.username, args.reset_password)
+    if args.commande == "importer-depenses":
+        return importer_depenses(args.chemin, args.dossier)
     return importer_comptes_rendus(args.chemin)
 
 

@@ -1,7 +1,5 @@
 """Dépenses et justificatifs. Aucune suppression : annulation motivée, historique avant/après."""
 
-import hashlib
-import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -26,18 +24,11 @@ from app.models import (
     Supplier,
 )
 from app.schemas import Annulation, DepenseIn, DepenseModif, DepenseOut, DepensesOut, DocumentOut, HistoriqueOut
+from app.services import documents
 from app.services.audit import differences, instantane, journaliser
 from app.services.comptes_rendus import logement
 
 router = APIRouter(prefix="/api", tags=["dépenses"])
-
-# Signatures binaires acceptées : le contenu doit correspondre, l'extension ne suffit pas
-SIGNATURES = {
-    b"%PDF-": ("application/pdf", ".pdf"),
-    b"\xff\xd8\xff": ("image/jpeg", ".jpg"),
-    b"\x89PNG\r\n\x1a\n": ("image/png", ".png"),
-}
-EXTENSIONS = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 
 
 def verifier_montant_devise(db: Session, montant: Decimal | None, devise: str) -> None:
@@ -165,35 +156,15 @@ def historique(depense_id: int, ctx: Contexte = Depends(contexte)):
 
 @router.post("/justificatifs", status_code=201)
 async def deposer(fichier: UploadFile = File(...), kind: str = Form("facture"), ctx: Contexte = Depends(contexte)):
-    settings = get_settings()
-    contenu = await fichier.read(settings.upload_max_bytes + 1)
-    if len(contenu) > settings.upload_max_bytes:
-        raise HTTPException(413, f"Fichier trop volumineux ({settings.upload_max_bytes // 1024 // 1024} Mo maximum).")
-    if not contenu:
-        raise HTTPException(422, "Fichier vide.")
-    detecte = next((v for sig, v in SIGNATURES.items() if contenu.startswith(sig)), None)
-    extension = Path(fichier.filename or "").suffix.lower()
-    if detecte is None or EXTENSIONS.get(extension) != detecte[0]:
-        raise HTTPException(415, "Type de fichier refusé : seuls les PDF, JPG et PNG authentiques sont acceptés.")
-    if kind not in {"facture", "recu", "releve", "contrat", "rapport_conciergerie", "autre"}:
-        raise HTTPException(422, "Type de justificatif inconnu.")
-
-    empreinte = hashlib.sha256(contenu).hexdigest()
-    existant = ctx.db.scalar(select(Document).where(Document.sha256 == empreinte))
-    if existant:
-        return {"document": DocumentOut.model_validate(existant), "deja_present": True}
-
-    cle = f"{empreinte[:2]}/{uuid.uuid4().hex}{detecte[1]}"
-    chemin = Path(settings.documents_dir) / cle
-    chemin.parent.mkdir(parents=True, exist_ok=True)
-    chemin.write_bytes(contenu)
-    document = Document(sha256=empreinte, original_filename=(fichier.filename or "fichier")[:255], storage_key=cle,
-                        mime_type=detecte[0], size_bytes=len(contenu), kind=kind)
-    ctx.db.add(document)
-    ctx.db.flush()
-    journaliser(ctx.db, "justificatif_depose", **ctx.journal(), entite=document, apres=instantane(document))
-    ctx.db.commit()
-    return {"document": DocumentOut.model_validate(document), "deja_present": False}
+    contenu = await fichier.read(get_settings().upload_max_bytes + 1)
+    try:
+        document, deja_present = documents.enregistrer(ctx.db, contenu, fichier.filename or "fichier", kind)
+    except documents.JustificatifRefuse as refus:
+        raise HTTPException(refus.statut, str(refus)) from None
+    if not deja_present:
+        journaliser(ctx.db, "justificatif_depose", **ctx.journal(), entite=document, apres=instantane(document))
+        ctx.db.commit()
+    return {"document": DocumentOut.model_validate(document), "deja_present": deja_present}
 
 
 @router.get("/justificatifs/{document_id}/fichier")

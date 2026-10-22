@@ -26,14 +26,18 @@ DEFINITIONS = {
     "versements_recus": ("Versements reçus", "Sommes effectivement reçues par vous pendant la période, d'après vos "
                          "relevés. C'est de la trésorerie, pas un revenu supplémentaire."),
     "depenses": ("Dépenses d'exploitation", "Charges courantes rattachées à la période (ménage, linge, eau, internet, "
-                 "réparations…), commission exclue. Une facture couvrant plusieurs mois est répartie au "
+                 "réparations…), commission et loyer exclus. Une facture couvrant plusieurs mois est répartie au "
                  "prorata des jours."),
     "commission": ("Commission de la conciergerie", "Commission annoncée dans chaque compte rendu (20 % du bénéfice, "
                    "article 6 du contrat), répartie sur la période du compte rendu."),
     "investissements": ("Investissements", "Achats d'équipement et travaux. Ils n'entrent pas dans le résultat "
                         "d'exploitation, mais sortent bien de la trésorerie."),
-    "resultat": ("Résultat d'exploitation estimé", "Revenu net − dépenses d'exploitation − commission. Estimation de "
-                 "gestion : ce n'est pas un résultat fiscal."),
+    "resultat": ("Résultat d'exploitation estimé", "Revenu net − dépenses d'exploitation (loyer compris) − commission. "
+                 "Estimation de gestion : ce n'est pas un résultat fiscal."),
+    "loyer": ("Loyer et charges locatives", "Loyer payé au bailleur et charges (gardiennage, vidange), rattachés "
+              "aux mois couverts par chaque quittance. Payés par vous, ils ne figurent pas dans les comptes rendus."),
+    "resultat_avant_loyer": ("Résultat avant loyer", "Résultat d'exploitation hors loyer et charges locatives : c'est "
+                             "l'équivalent du « bénéfice » des comptes rendus, après commission."),
     "tresorerie": ("Trésorerie de l'activité", "Versements reçus − dépenses payées par vous pendant la période. Les "
                    "dépenses réglées par la conciergerie sont déjà déduites de ce qu'elle doit vous reverser."),
     "taux_occupation": ("Taux d'occupation", "Nuits occupées ÷ nuits réservables × 100. Les nuits avant la mise en "
@@ -131,6 +135,7 @@ def tableau_de_bord(db: Session, debut: str | None, fin: str | None, aujourd_hui
         for cle, montant in c.par_categorie.items():
             total.par_categorie[cle] += montant
     commission = total.par_categorie.get("commission_conciergerie", Decimal(0))
+    loyer = total.par_categorie.get("loyer", Decimal(0)) + total.par_categorie.get("charges_locatives", Decimal(0))
     menage = total.par_categorie.get("menage", Decimal(0))
     declare = total.revenu_declare != 0
     fiab_revenu = "declare" if declare else "verifie"
@@ -152,9 +157,12 @@ def tableau_de_bord(db: Session, debut: str | None, fin: str | None, aujourd_hui
         indicateur("revenu_net", total.revenu_net, fiabilite=fiab_revenu),
         indicateur("revenu_brut", total.revenu_brut if total.a_du_brut else None, fiabilite="verifie"),
         indicateur("versements_recus", total.encaissements, fiabilite="verifie"),
-        indicateur("depenses", total.charges_exploitation - commission, fiabilite="declare" if declare else "verifie"),
+        indicateur("depenses", total.charges_exploitation - commission - loyer,
+                   fiabilite="declare" if declare else "verifie"),
+        indicateur("loyer", loyer, fiabilite="verifie"),
         indicateur("commission", commission, fiabilite="declare"),
         indicateur("resultat", total.resultat),
+        indicateur("resultat_avant_loyer", total.resultat + loyer),
         indicateur("investissements", total.investissements, fiabilite="declare" if declare else "verifie"),
         indicateur("tresorerie", total.tresorerie, fiabilite="verifie"),
         indicateur("taux_occupation", _pct(total.nuits_occupees, total.nuits_reservables), "%", fiab_revenu),
@@ -176,7 +184,9 @@ def tableau_de_bord(db: Session, debut: str | None, fin: str | None, aujourd_hui
         "indicateurs": indicateurs,
         "mois": [{
             "mois": f"{a}-{m:02d}", "couverture": c.couverture, "revenu_net": str(c.revenu_net),
-            "depenses": str(c.charges_exploitation - c.par_categorie.get("commission_conciergerie", Decimal(0))),
+            "depenses": str(c.charges_exploitation - c.par_categorie.get("commission_conciergerie", Decimal(0))
+                            - _loyer(c)),
+            "loyer": str(_loyer(c)),
             "commission": str(c.par_categorie.get("commission_conciergerie", Decimal(0))),
             "charges_totales": str(c.charges_exploitation),  # dépenses d'exploitation + commission
             "investissements": str(c.investissements), "resultat": str(c.resultat),
@@ -191,7 +201,39 @@ def tableau_de_bord(db: Session, debut: str | None, fin: str | None, aujourd_hui
                                "montant": str(montant)} for cle, montant in total.par_categorie.items() if montant),
                              key=lambda c: -Decimal(c["montant"])),
         "avertissements": avertissements,
+        "investissement": investissement_initial(db, bien.commercial_start),
     }
+
+
+def investissement_initial(db: Session, mise_en_location: date | None) -> dict | None:
+    """Mise de départ (dépenses antérieures à la mise en location) et part récupérée, sur toute la durée."""
+    if mise_en_location is None:
+        return None
+    from app.services.comptes_rendus import solde  # import local : évite une dépendance circulaire
+
+    # Investissements et caution seulement : un loyer payé d'avance la veille de l'ouverture reste une charge
+    lignes = db.execute(select(Expense.amount_total, ExpenseCategory.system_key)
+                        .join(ExpenseCategory, ExpenseCategory.id == Expense.category_id)
+                        .where(Expense.status != "annule", Expense.currency == "XOF",
+                               Expense.expense_date < mise_en_location,
+                               ExpenseCategory.nature.in_(("investissement", "hors_resultat")))).all()
+    total = sum((m for m, _ in lignes), Decimal(0))
+    if not total:
+        return None
+    caution = sum((m for m, cle in lignes if cle == "caution"), Decimal(0))
+    s = solde(db)
+    return {
+        "mise_de_depart": str(total), "dont_caution": str(caution), "avant_le": mise_en_location.isoformat(),
+        "parts_annoncees": str(s.parts_declarees), "versements_recus": str(s.versements_recus),
+        "pct_annonce": _str(_pct(s.parts_declarees, total)), "pct_recu": _str(_pct(s.versements_recus, total)),
+        "definition": "Investissements payés avant la mise en location (équipement, décoration, frais d'agence, "
+                      "loyers et électricité d'avant l'ouverture) et caution. « Récupéré » compare les parts "
+                      "annoncées par la conciergerie, puis les versements réellement reçus, à cette mise de départ.",
+    }
+
+
+def _loyer(c: MoisCalcule) -> Decimal:
+    return c.par_categorie.get("loyer", Decimal(0)) + c.par_categorie.get("charges_locatives", Decimal(0))
 
 
 def _str(valeur):
