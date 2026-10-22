@@ -53,6 +53,31 @@ P1 : widget **« Solde dû par la conciergerie »** (cumul des parts annoncées 
 P2 : graphiques (revenus/dépenses, résultat, catégories, coûts de gestion) · comparaison N-1.
 **Acceptation** : les exemples chiffrés §2.5 sont reproduits **à l'unité près** par les tests ; brut, net et versements ne sont jamais additionnés.
 
+### Plan détaillé du Sprint 2 (proposé le 22/10/2026)
+
+**Adaptation à la situation réelle** : les revenus connus sont les montants **déclarés** par la conciergerie (aucun export Airbnb). Le tableau de bord présente donc des indicateurs **déclarés**, étiquetés comme tels, et met en avant ce qui est vérifiable : versements reçus, solde dû, justificatifs.
+
+| Lot | Contenu |
+|---|---|
+| 2a — Moteur de calcul mensuel | Pour chaque mois civil : revenu (prorata des nuits, D2), charges d'exploitation (période couverte au prorata des jours), commission, investissements, résultat estimé, encaissements/décaissements du propriétaire. Répartition au plus fort reste (somme exacte). Couverture des données : mois **complet / partiel / non couvert** selon les périodes des comptes rendus |
+| 2b — Commission de la conciergerie | Rattachée comme charge à chaque compte rendu, répartie sur sa période (décision D9) |
+| 2c — API tableau de bord | Indicateurs d'une période (mois, année, période libre), série mensuelle, répartition par catégorie, définitions de chaque indicateur |
+| 2d — Interface | Filtres de période ; widgets (revenu déclaré, versements reçus, dépenses, commission, résultat estimé, trésorerie, occupation, prix moyen par nuit, coût ménage par séjour, dépenses sans justificatif, à vérifier) ; ⓘ définition sur chaque indicateur ; graphiques : revenus / dépenses / résultat par mois, répartition par catégorie, coûts de gestion en % du revenu ; état « données insuffisantes » |
+| 2e — Historique mensuel | Tableau mois par mois exportable plus tard (Sprint 6) |
+
+**Décisions à valider**
+- **D9 — Commission comme charge** : générée à partir de la commission **annoncée** dans chaque compte rendu, répartie sur les jours de sa période comme les autres dépenses du compte rendu. *Recommandé.* (Alternative : répartie au prorata des nuits des séjours, plus précise par séjour mais plus difficile à relire face aux comptes rendus.)
+- **D10 — Nature des montants déclarés** : traités comme **revenu net** (après frais Airbnb pour les séjours Airbnb ; montant encaissé pour les séjours Agence), avec l'étiquette « déclaré ». Le revenu brut Airbnb reste « non disponible » tant qu'aucun export Airbnb n'est fourni. *Recommandé.*
+
+**Critères d'acceptation du Sprint 2**
+1. Pour chaque mois, la somme des montants répartis est exactement égale aux montants d'origine (aucun franc perdu ni créé), vérifié sur les 10 comptes rendus.
+2. Sur la période oct. 2025 → sept. 2026 : revenu déclaré 4 679 389, dépenses 652 943, commission annoncée 805 287, résultat estimé = 3 221 159 (± arrondis), versements reçus 0.
+3. Brut, net et versements ne sont jamais additionnés ; les investissements n'entrent pas dans le résultat.
+4. Un mois non couvert par un compte rendu affiche « données insuffisantes », jamais 0 ; un mois partiellement couvert est signalé.
+5. Chaque indicateur affiche sa définition et sa fiabilité (déclaré / vérifié / estimé).
+6. Les exemples chiffrés du document 02 (résultat de janvier +21 720, trésorerie −239 800) sont reproduits par le moteur mensuel.
+7. Le tableau de bord est lisible sur iPhone et s'affiche en moins d'une seconde.
+
 ## Sprint 3 — Réservations, calendrier, occupation
 P1 : calendrier mensuel et liste · blocages · contrainte de non-chevauchement · indicateurs d'occupation §2.6 · couverture des données.
 P2 : import iCal Airbnb (lecture seule) · graphique d'occupation.
