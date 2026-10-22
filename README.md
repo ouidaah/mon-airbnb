@@ -1,8 +1,23 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 3 validé** (22/10/2026). Sprint 4 en attente (à la demande du propriétaire).
+Statut : **Sprint 4 livré** (22/10/2026), en attente de l'import du fichier réel par le propriétaire et de la validation.
 
 En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/exploitation.md](docs/exploitation.md)
+
+## Bilan du Sprint 4 (22/10/2026)
+
+| # | Critère d'acceptation | Résultat |
+|---|---|---|
+| 1 | Fichier réel reconnu, prévisualisé, importé ; réimport sans effet | ✅ fichier réel importé en local : 11 rapprochés, 1 dates différentes, 2 nouveaux ; réimport : 14 « déjà importée ». ⏳ Import en production à faire par le propriétaire (écran Import Airbnb) |
+| 2 | Constats du document 10 retrouvés | ✅ écart de change cumulé −4 660 (11 séjours), U. +59 104 en dates différentes, 2 séjours non déclarés ≈ 211 179 |
+| 3 | Format inconnu, colonne manquante, date ou montant illisible : refus motivé | ✅ tests de l'adaptateur |
+| 4 | Aucun double comptage | ✅ revenu inchangé (4 679 389) ; nuits des séjours non déclarés comptées dans leur mois ; revenu Airbnb signalé à part |
+| 5 | Annulation d'un import confirmé | ✅ possible tant qu'aucun compte rendu ne s'y rattache (refus motivé sinon) |
+| 6 | Écrans iPhone | ✅ capture à 390 px |
+
+**Incident évité pendant le déploiement** : les scripts du serveur lisaient `.env` comme un script shell ; les valeurs de relance (« Fortuné TOUPE <…> », « Alex Cahon ») le rendaient illisible — la sauvegarde nocturne aurait échoué. Valeurs mises entre guillemets et scripts corrigés pour ne lire que les variables utiles (sauvegarde et restauration revérifiées).
+
+Tests : 133 backend + 13 frontend.
 
 ## Bilan du Sprint 3 (22/10/2026, validé)
 

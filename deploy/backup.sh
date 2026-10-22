@@ -14,7 +14,10 @@ ETIQUETTE="${1:-quotidienne}"
 TS="$(date +%F_%H%M%S)"
 
 cd "$APP_DIR"
-set -a; . ./.env; set +a
+# Lecture ciblée du .env (jamais « source » : une valeur avec espaces ou chevrons ne doit pas casser le script)
+lire_env() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"; }
+POSTGRES_USER="$(lire_env POSTGRES_USER)"
+POSTGRES_DB="$(lire_env POSTGRES_DB)"
 umask 077
 mkdir -p "$DEST"
 

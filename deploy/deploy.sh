@@ -9,7 +9,9 @@ set -euo pipefail
 
 APP_DIR=/apps/mon-airbnb
 cd "$APP_DIR"
-set -a; . ./.env; set +a
+# Lecture ciblée du .env (jamais « source » : une valeur avec espaces ou chevrons ne doit pas casser le script)
+lire_env() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"; }
+PORT="$(lire_env PORT)"
 
 if [ -n "$(docker compose ps -q db 2>/dev/null)" ]; then
     bash deploy/backup.sh avant-deploiement

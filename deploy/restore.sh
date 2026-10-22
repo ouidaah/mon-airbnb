@@ -16,7 +16,10 @@ DUMP="$APP_DIR/backups/db-$TS.dump"
 DOCS="$APP_DIR/backups/documents-$TS.tar.gz"
 
 cd "$APP_DIR"
-set -a; . ./.env; set +a
+# Lecture ciblée du .env (jamais « source » : une valeur avec espaces ou chevrons ne doit pas casser le script)
+lire_env() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"; }
+POSTGRES_USER="$(lire_env POSTGRES_USER)"
+POSTGRES_DB="$(lire_env POSTGRES_DB)"
 (cd backups && sha256sum --check --quiet "SHA256SUMS-$TS") || { echo "Empreintes invalides : sauvegarde corrompue" >&2; exit 1; }
 
 psql_db() { docker compose exec -T db psql -U "$POSTGRES_USER" -v ON_ERROR_STOP=1 -At "$@"; }
