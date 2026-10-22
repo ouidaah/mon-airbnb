@@ -1,9 +1,9 @@
 # Secrets et données réelles : jamais dans Git
 .env
 *.env.local
-exemples/
-data/
-backups/
+/exemples/
+/data/
+/backups/
 
 # Python
 __pycache__/
