@@ -131,6 +131,30 @@ P2 : import iCal Airbnb (lecture seule) · graphique d'occupation.
 P1 : adaptateurs construits sur **vos fichiers réels** (exports Airbnb transmis par la conciergerie **et** relevés ou rapports de la conciergerie) · import du relevé bancaire des reversements (source `vérifié`) · contrôle de recoupement : nuits déclarées / nuits du calendrier co-hôte · prévisualisation · doublons · réservations connues · rejets corrigeables · rapport · historique · annulation d'import · rapprochement versement ↔ mouvements · écarts de versement et de change.
 **Acceptation** : réimporter le même fichier crée 0 ligne ; la somme importée égale la somme du fichier (contrôle affiché) ; chaque ligne rejetée indique un motif lisible.
 
+### Plan détaillé du Sprint 5 (proposé le 22/10/2026)
+
+**Adaptation** : les contrôles existent déjà, mais dispersés (écarts des comptes rendus, rapprochement Airbnb, calendrier, justificatifs) et certains paramètres du contrat sont écrits dans le code (20 %, 10 607 130, 45 jours). Le Sprint 5 les **réunit dans un registre unique d'anomalies que vous pouvez traiter**, paramètre le contrat, et produit le **rapport mensuel**. La conciergerie ne fournissant aucune facture, l'OCR est reporté (D14).
+
+| Lot | Contenu |
+|---|---|
+| 5a — Contrat paramétré | Conditions versionnées avec date d'effet : taux et base de commission, valeur d'investissement, délai du compte rendu, seuil d'accord préalable (vide tant que non convenu), tarifs convenus ; historique ; plus aucune valeur contractuelle dans le code |
+| 5b — Registre des anomalies | Détection centralisée et rejouable sans doublon : écarts des comptes rendus, rapprochement Airbnb, écarts du calendrier, dépenses sans justificatif, doublons probables, dépense inhabituelle (médiane + 3 écarts absolus médians sur 12 mois, au moins 6 points), compte rendu en retard, solde non versé ; pour chacune : calcul détaillé, pièces liées, gravité ; **cycle de traitement** : ouverte → en discussion → justifiée / confirmée → close, avec votre commentaire |
+| 5c — Rapport mensuel | Page et **PDF** : revenus, versements reçus, dépenses par catégorie, résultat estimé (mention « non fiscal »), occupation, coûts de conciergerie et de ménage, écarts, justificatifs manquants, dépenses à vérifier, solde dû ; fiabilité de chaque chiffre (vérifié / déclaré / estimé / manquant) |
+| 5d — Points à discuter | Liste générée à partir des anomalies ouvertes, en termes neutres, copiable ; envoi à la conciergerie **seulement si vous le décidez** (brouillon relu, puis envoi depuis votre adresse) |
+
+**Décisions à valider**
+- **D14 — OCR reporté au Sprint 6** (ou abandonné) tant que la conciergerie ne transmet pas de factures. *Recommandé.*
+- **D15 — Rapport mensuel** : page + PDF téléchargeable ; envoi automatique à vous seul le 15 de chaque mois. *Recommandé.*
+- **D16 — Points à discuter** : brouillon d'e-mail à relire et envoyer vous-même depuis l'application ; jamais d'envoi automatique de ces points. *Recommandé.*
+
+**Critères d'acceptation du Sprint 5**
+1. Plus aucune donnée contractuelle dans le code : modifier une condition (avec date d'effet) change les calculs à partir de cette date seulement.
+2. Les anomalies déjà connues apparaissent toutes dans le registre : écarts des n°1, 9 et 10 ; U. (dates) ; 2 séjours non déclarés (si l'import est fait) ; blocage du 10/12 au 10/01 non expliqué ; justificatifs manquants ; solde non versé ; compte rendu n°11 en retard.
+3. Relancer la détection ne crée aucun doublon ; une anomalie justifiée ou close ne réapparaît pas tant que ses données ne changent pas.
+4. Aucune anomalie n'est qualifiée de fraude ; chacune affiche son calcul et ses sources.
+5. Le rapport PDF d'octobre 2025 reproduit les chiffres du tableau de bord à l'unité près, avec la mention « résultat d'exploitation estimé, non fiscal ».
+6. Écrans lisibles sur iPhone (capture à 390 px).
+
 ## Sprint 5 — OCR, contrôle de la conciergerie, anomalies, rapport mensuel
 P1 : contrat versionné · calcul théorique par séjour · 8 alertes avec calcul détaillé et cycle de traitement · rapport mensuel PDF avec « points à discuter ».
 P2 : OCR (PDF texte + Tesseract) avec formulaire de validation · détection « dépense inhabituelle ».

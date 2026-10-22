@@ -1,10 +1,10 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 4 livré** (22/10/2026), en attente de l'import du fichier réel par le propriétaire et de la validation.
+Statut : **Sprint 4 validé** (22/10/2026) — import du fichier réel en production encore à faire par le propriétaire. Sprint 5 proposé.
 
 En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/exploitation.md](docs/exploitation.md)
 
-## Bilan du Sprint 4 (22/10/2026)
+## Bilan du Sprint 4 (22/10/2026, validé)
 
 | # | Critère d'acceptation | Résultat |
 |---|---|---|
