@@ -64,3 +64,24 @@ def test_loyer_resultat_tresorerie_et_investissement(connecte, db_vide, tmp_path
     # Le loyer payé le 05/10 (veille de l'ouverture) n'est pas un investissement
     assert (D(inv["mise_de_depart"]), D(inv["dont_caution"])) == (D(2460031), D(960000))
     assert inv["pct_recu"] == "0.0"
+
+
+def test_correction_par_annulation_tracee(connecte, db_vide, tmp_path):
+    _reprendre(db_vide, tmp_path)
+    correction = {"annulations": [{"cle": "caution", "motif": "Le paiement à l'agence ne contenait pas de caution"}],
+                  "depenses": [{"cle": "acquisition-bail", "categorie": "mise_en_location",
+                                "label": "Acquisition du bail", "expense_date": "2025-04-28",
+                                "payment_date": "2025-04-28", "amount_total": "960000", "status": "paye"}]}
+    with Session(db_vide) as db:
+        messages = importer_depenses(db, json.dumps(correction), tmp_path)
+        db.commit()
+    assert messages == ["caution : annulée (Le paiement à l'agence ne contenait pas de caution)",
+                        "acquisition-bail : Acquisition du bail — 960000.00 XOF (0 justificatif(s))"]
+    caution = next(d for d in connecte.get("/api/depenses").json()["depenses"] if d["label"] == "Caution")
+    motif = "Le paiement à l'agence ne contenait pas de caution"
+    assert (caution["status"], caution["cancel_reason"]) == ("annule", motif)
+    actions = [h["action"] for h in connecte.get(f"/api/depenses/{caution['id']}/historique").json()]
+    assert actions == ["depense_reprise_cli", "depense_annulee_cli"]
+    with Session(db_vide) as db:  # relancer la correction ne change rien
+        assert importer_depenses(db, json.dumps(correction), tmp_path)[0] == "caution : déjà annulée, ignorée"
+

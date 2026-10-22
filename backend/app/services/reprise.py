@@ -11,12 +11,14 @@ Format :
      "service_period_start": "2025-10-01", "service_period_end": "2025-12-31",
      "amount_total": "960000", "currency": "XOF", "status": "paye", "payment_method": null,
      "comments": "...", "justificatifs": [{"fichier": "quittance.jpg", "kind": "recu"}]
-  }]
+  }],
+  "annulations": [{"cle": "loyer-2025T4", "motif": "..."}]   # corrige une reprise précédente (jamais d'effacement)
 }
 Chaque dépense est validée par les mêmes règles que la saisie à l'écran (schéma DepenseIn).
 """
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -25,7 +27,7 @@ from sqlalchemy.orm import Session
 from app.models import Expense, ExpenseCategory, ExpenseDocument, Supplier
 from app.schemas import DepenseIn
 from app.services import documents
-from app.services.audit import instantane, journaliser
+from app.services.audit import differences, instantane, journaliser
 from app.services.comptes_rendus import logement, normaliser
 
 
@@ -45,8 +47,24 @@ def importer_depenses(db: Session, contenu_json: str, dossier: Path) -> list[str
             journaliser(db, "fournisseur_cree_cli", entite=fournisseur, apres=instantane(fournisseur))
             messages.append(f"Fournisseur créé : {f['name']}")
 
+    for a in donnees.get("annulations", []):
+        depense = db.scalar(select(Expense).where(Expense.comments.contains(_marque(a["cle"]))))
+        if depense is None:
+            raise ValueError(f"Annulation : aucune dépense reprise sous la clé « {a['cle']} »")
+        if depense.status == "annule":
+            messages.append(f"{a['cle']} : déjà annulée, ignorée")
+            continue
+        avant = instantane(depense)
+        depense.status, depense.cancel_reason = "annule", a["motif"]
+        depense.cancelled_at = depense.updated_at = datetime.now(UTC)
+        depense.version += 1
+        db.flush()
+        journaliser(db, "depense_annulee_cli", entite=depense,
+                    **dict(zip(("avant", "apres"), differences(avant, instantane(depense)), strict=True)))
+        messages.append(f"{a['cle']} : annulée ({a['motif']})")
+
     bien = logement(db)
-    for d in donnees["depenses"]:
+    for d in donnees.get("depenses", []):
         marque = _marque(d["cle"])
         if db.scalar(select(Expense.id).where(Expense.comments.contains(marque))):
             messages.append(f"{d['cle']} : déjà repris, ignoré")
