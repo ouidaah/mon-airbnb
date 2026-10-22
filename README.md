@@ -82,6 +82,7 @@ Limites restantes : déploiement lancé à la main (`deploy/deploy.sh`), le dép
 | — | [Analyse du contrat de conciergerie](docs/07-analyse-contrat-conciergerie.md) |
 | — | [Analyse du 1er compte rendu (oct.–nov. 2025)](docs/08-analyse-compte-rendu-1.md) |
 | — | [**Audit des comptes rendus 1 à 10**](docs/09-audit-comptes-rendus-1-a-10.md) |
+| — | [Rapprochement export Airbnb ↔ comptes rendus](docs/10-rapprochement-export-airbnb.md) |
 
 ## Questions ouvertes (à trancher avant le développement)
 
