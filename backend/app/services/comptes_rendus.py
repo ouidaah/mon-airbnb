@@ -42,6 +42,7 @@ from app.schemas import (
 from app.services.audit import instantane, journaliser
 
 TOLERANCE = Decimal("1")  # arrondis de la conciergerie (commission à l'unité inférieure)
+CENTIME = Decimal("0.01")  # affichage : le calcul reste exact, la sortie est arrondie au centime
 
 # Libellé écrit par la conciergerie → catégorie (clé système). Premier mot-clé trouvé ; sinon « Divers ».
 CORRESPONDANCES = [
@@ -191,8 +192,8 @@ def detail(db: Session, cr: ConciergeStatement, cumuls: tuple[Decimal, Decimal] 
         id=cr.id, number=cr.number, period_start=cr.period_start, period_end=cr.period_end,
         received_on=cr.received_on, status=cr.status, commission_rate=cr.commission_rate, notes=cr.notes,
         chiffre_affaires=controle.chiffre_affaires, charges=controle.charges, benefice=controle.benefice,
-        commission_theorique=controle.commission_theorique,
-        part_proprietaire_theorique=controle.part_proprietaire_theorique,
+        commission_theorique=controle.commission_theorique.quantize(CENTIME),
+        part_proprietaire_theorique=controle.part_proprietaire_theorique.quantize(CENTIME),
         declare=TotauxDeclares(
             revenue=cr.declared_revenue, expenses=cr.declared_expenses, profit=cr.declared_profit,
             commission=cr.declared_commission, owner_amount=cr.declared_owner_amount,

@@ -1,36 +1,79 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { BrowserRouter, NavLink, Navigate, Route, Routes } from "react-router-dom";
 
-type Sante = { status: string; version: string; database: string; migration: string | null };
-type Etat = { chargement: true } | { chargement: false; sante: Sante | null };
+import { api, definirJetonCsrf } from "./lib/api";
+import Accueil from "./pages/Accueil";
+import CompteRendu from "./pages/CompteRendu";
+import ComptesRendus from "./pages/ComptesRendus";
+import Connexion from "./pages/Connexion";
+import Depense from "./pages/Depense";
+import Depenses from "./pages/Depenses";
+import NouveauCompteRendu from "./pages/NouveauCompteRendu";
+import Parametres from "./pages/Parametres";
+import Reservations from "./pages/Reservations";
+import Versements from "./pages/Versements";
+
+type Session = { username: string; csrf_token: string };
+
+const NAVIGATION = [
+  { vers: "/", libelle: "Accueil", icone: "⌂" },
+  { vers: "/comptes-rendus", libelle: "Comptes rendus", icone: "▤" },
+  { vers: "/depenses", libelle: "Dépenses", icone: "₣" },
+  { vers: "/reservations", libelle: "Séjours", icone: "▦" },
+  { vers: "/parametres", libelle: "Plus", icone: "⋯" },
+];
 
 export default function App() {
-  const [etat, setEtat] = useState<Etat>({ chargement: true });
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
 
-  useEffect(() => {
-    fetch("/api/health")
-      .then((r) => r.json() as Promise<Sante>)
-      .then((sante) => setEtat({ chargement: false, sante }))
-      .catch(() => setEtat({ chargement: false, sante: null }));
+  const ouvrir = useCallback((s: Session | null) => {
+    definirJetonCsrf(s?.csrf_token ?? null);
+    setSession(s);
   }, []);
 
+  useEffect(() => {
+    api<Session>("/api/auth/session").then(ouvrir).catch(() => ouvrir(null));
+    const expiree = () => ouvrir(null);
+    window.addEventListener("session-expiree", expiree);
+    return () => window.removeEventListener("session-expiree", expiree);
+  }, [ouvrir]);
+
+  if (session === undefined) return <p className="discret centre">Chargement…</p>;
+  if (session === null) return <Connexion onConnecte={ouvrir} />;
+
+  const deconnecter = async () => {
+    await api("/api/auth/logout", { methode: "POST" }).catch(() => undefined);
+    ouvrir(null);
+  };
+
   return (
-    <main>
-      <h1>Mon Airbnb</h1>
-      <p className="sous-titre">Pilotage locatif — appartement de Zogbo</p>
-      <section aria-label="État de l'application">
-        {etat.chargement ? (
-          <p>Vérification en cours…</p>
-        ) : etat.sante === null ? (
-          <p className="alerte">Application injoignable.</p>
-        ) : (
-          <ul>
-            <li>Version : {etat.sante.version}</li>
-            <li className={etat.sante.database === "ok" ? "" : "alerte"}>
-              Base de données : {etat.sante.database}
-            </li>
-          </ul>
-        )}
-      </section>
-    </main>
+    <BrowserRouter>
+      <header className="entete">
+        <strong>Mon Airbnb</strong>
+        <span className="discret">Zogbo</span>
+      </header>
+      <main className="contenu">
+        <Routes>
+          <Route path="/" element={<Accueil />} />
+          <Route path="/comptes-rendus" element={<ComptesRendus />} />
+          <Route path="/comptes-rendus/nouveau" element={<NouveauCompteRendu />} />
+          <Route path="/comptes-rendus/:id" element={<CompteRendu />} />
+          <Route path="/depenses" element={<Depenses />} />
+          <Route path="/depenses/:id" element={<Depense />} />
+          <Route path="/reservations" element={<Reservations />} />
+          <Route path="/versements" element={<Versements />} />
+          <Route path="/parametres" element={<Parametres utilisateur={session.username} onDeconnexion={deconnecter} />} />
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+      </main>
+      <nav className="navigation" aria-label="Navigation principale">
+        {NAVIGATION.map((n) => (
+          <NavLink key={n.vers} to={n.vers} end={n.vers === "/"}>
+            <span aria-hidden="true">{n.icone}</span>
+            {n.libelle}
+          </NavLink>
+        ))}
+      </nav>
+    </BrowserRouter>
   );
 }

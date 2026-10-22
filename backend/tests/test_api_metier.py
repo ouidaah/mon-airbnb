@@ -64,6 +64,8 @@ def test_solde_du_par_la_conciergerie(connecte, db_vide):
     _importer(db_vide)
     solde = connecte.get("/api/conciergerie/solde").json()
     assert D(solde["solde_du_declare"]) == D(3221158)
+    # Recalcul exact : la conciergerie arrondit la commission à l'unité inférieure, d'où 1,20 FCFA de différence
+    assert solde["solde_du_recalcule"] == "3221156.80"
     assert solde["plus_ancienne_part_non_versee"] == "2025-11-05"
     versement = connecte.post("/api/versements", json={"payout_date": "2026-10-25", "amount": "400000",
                                                        "payment_method": "virement"})

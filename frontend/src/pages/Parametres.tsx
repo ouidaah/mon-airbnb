@@ -1,0 +1,140 @@
+import { type FormEvent, useState } from "react";
+import { Link } from "react-router-dom";
+
+import { Badge, Champ, Erreur } from "../components/ui";
+import { api } from "../lib/api";
+import { NATURES } from "../lib/format";
+import type { Categorie, Fournisseur } from "../lib/types";
+import { useApi } from "../lib/useApi";
+
+function Categories() {
+  const { donnees, recharger } = useApi<Categorie[]>("/api/categories");
+  const [nom, setNom] = useState("");
+  const [nature, setNature] = useState("exploitation");
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  const enregistrer = async (corps: object, id?: number) => {
+    setErreur(null);
+    try {
+      await api(id ? `/api/categories/${id}` : "/api/categories", { methode: id ? "PATCH" : "POST", corps });
+      recharger();
+    } catch (err) {
+      setErreur((err as Error).message);
+    }
+  };
+
+  return (
+    <section className="carte">
+      <h2>Catégories de dépenses</h2>
+      <ul className="lignes">
+        {donnees?.map((c) => (
+          <li key={c.id}>
+            <span>{c.name} {!c.is_active && <Badge>désactivée</Badge>}</span>
+            <span>
+              <select aria-label={`Nature de ${c.name}`} value={c.nature}
+                onChange={(e) => enregistrer({ name: c.name, nature: e.target.value, parent_id: c.parent_id, is_active: c.is_active }, c.id)}>
+                {Object.entries(NATURES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>{" "}
+              <button className="secondaire" onClick={() => enregistrer({ name: c.name, nature: c.nature, parent_id: c.parent_id, is_active: !c.is_active }, c.id)}>
+                {c.is_active ? "Désactiver" : "Réactiver"}
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <form className="ligne-charge" onSubmit={(e) => { e.preventDefault(); enregistrer({ name: nom, nature }).then(() => setNom("")); }}>
+        <input aria-label="Nouvelle catégorie" placeholder="Nouvelle catégorie" value={nom} onChange={(e) => setNom(e.target.value)} required />
+        <select aria-label="Nature" value={nature} onChange={(e) => setNature(e.target.value)}>
+          {Object.entries(NATURES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <button type="submit">Ajouter</button>
+      </form>
+      <Erreur message={erreur} />
+    </section>
+  );
+}
+
+function Fournisseurs() {
+  const { donnees, recharger } = useApi<Fournisseur[]>("/api/fournisseurs");
+  const [nom, setNom] = useState("");
+  const [type, setType] = useState("artisan");
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  const ajouter = async (e: FormEvent) => {
+    e.preventDefault();
+    setErreur(null);
+    try {
+      await api("/api/fournisseurs", { methode: "POST", corps: { name: nom, kind: type } });
+      setNom("");
+      recharger();
+    } catch (err) {
+      setErreur((err as Error).message);
+    }
+  };
+
+  return (
+    <section className="carte">
+      <h2>Fournisseurs et bénéficiaires</h2>
+      <ul className="lignes">{donnees?.map((f) => <li key={f.id}><span>{f.name}</span><span className="discret">{f.kind}</span></li>)}</ul>
+      <form className="ligne-charge" onSubmit={ajouter}>
+        <input aria-label="Nouveau fournisseur" placeholder="Nom" value={nom} onChange={(e) => setNom(e.target.value)} required />
+        <select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
+          <option value="artisan">Artisan</option><option value="fournisseur">Fournisseur</option>
+          <option value="administration">Administration</option><option value="conciergerie">Conciergerie</option><option value="autre">Autre</option>
+        </select>
+        <button type="submit">Ajouter</button>
+      </form>
+      <Erreur message={erreur} />
+    </section>
+  );
+}
+
+function MotDePasse() {
+  const [actuel, setActuel] = useState("");
+  const [nouveau, setNouveau] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  const changer = async (e: FormEvent) => {
+    e.preventDefault();
+    setErreur(null);
+    setMessage(null);
+    if (nouveau !== confirmation) return setErreur("Les deux saisies du nouveau mot de passe diffèrent.");
+    try {
+      await api("/api/auth/mot-de-passe", { methode: "POST", corps: { actuel, nouveau } });
+      setMessage("Mot de passe changé. Vos autres sessions ont été fermées.");
+      setActuel(""); setNouveau(""); setConfirmation("");
+    } catch (err) {
+      setErreur((err as Error).message);
+    }
+  };
+
+  return (
+    <form className="carte grille-champs" onSubmit={changer}>
+      <h2 className="pleine-largeur">Mot de passe</h2>
+      <Champ libelle="Mot de passe actuel"><input type="password" value={actuel} onChange={(e) => setActuel(e.target.value)} autoComplete="current-password" required /></Champ>
+      <Champ libelle="Nouveau (12 caractères minimum)"><input type="password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required minLength={12} /></Champ>
+      <Champ libelle="Confirmation"><input type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required /></Champ>
+      {message && <p className="ok">{message}</p>}
+      <Erreur message={erreur} />
+      <button type="submit">Changer le mot de passe</button>
+    </form>
+  );
+}
+
+export default function Parametres({ utilisateur, onDeconnexion }: { utilisateur: string; onDeconnexion: () => void }) {
+  return (
+    <>
+      <h1>Plus</h1>
+      <section className="carte">
+        <p>Connecté en tant que <strong>{utilisateur}</strong></p>
+        <p><Link to="/versements">Versements reçus de la conciergerie</Link></p>
+        <button className="secondaire" onClick={onDeconnexion}>Se déconnecter</button>
+      </section>
+      <Categories />
+      <Fournisseurs />
+      <MotDePasse />
+    </>
+  );
+}

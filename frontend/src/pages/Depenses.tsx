@@ -1,0 +1,82 @@
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+
+import FormulaireDepense from "../components/FormulaireDepense";
+import { Badge, Etat, Montant } from "../components/ui";
+import { formaterDate, STATUTS_DEPENSE } from "../lib/format";
+import type { Categorie, Depense } from "../lib/types";
+import { useApi } from "../lib/useApi";
+
+type Liste = { depenses: Depense[]; total_par_devise: Record<string, string>; nombre: number };
+
+export default function Depenses() {
+  const [parametres, setParametres] = useSearchParams();
+  const [creation, setCreation] = useState(false);
+  const { donnees, erreur, chargement, recharger } = useApi<Liste>(`/api/depenses?${parametres.toString()}`);
+  const categories = useApi<Categorie[]>("/api/categories");
+  const nomCategorie = (id: number) => categories.donnees?.find((c) => c.id === id)?.name ?? "";
+
+  const filtrer = (cle: string, valeur: string) => {
+    const p = new URLSearchParams(parametres);
+    if (valeur) p.set(cle, valeur);
+    else p.delete(cle);
+    setParametres(p);
+  };
+
+  return (
+    <>
+      <div className="ligne-titre">
+        <h1>Dépenses</h1>
+        <button onClick={() => setCreation(!creation)}>{creation ? "Fermer" : "+ Nouvelle"}</button>
+      </div>
+      {creation && (
+        <section className="carte">
+          <FormulaireDepense onEnregistre={() => { setCreation(false); recharger(); }} />
+        </section>
+      )}
+
+      <div className="filtres">
+        <select aria-label="Statut" value={parametres.get("statut") ?? ""} onChange={(e) => filtrer("statut", e.target.value)}>
+          <option value="">Tous les statuts</option>
+          {Object.entries(STATUTS_DEPENSE).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <select aria-label="Catégorie" value={parametres.get("categorie_id") ?? ""} onChange={(e) => filtrer("categorie_id", e.target.value)}>
+          <option value="">Toutes les catégories</option>
+          {categories.donnees?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <label className="case">
+          <input type="checkbox" checked={parametres.get("sans_justificatif") === "true"}
+            onChange={(e) => filtrer("sans_justificatif", e.target.checked ? "true" : "")} />
+          Sans justificatif
+        </label>
+      </div>
+
+      <Etat chargement={chargement} erreur={erreur} vide={donnees?.nombre === 0 && "Aucune dépense pour ces critères."}>
+        {donnees && (
+          <>
+            <p>
+              {donnees.nombre} dépense(s) — total hors annulées :{" "}
+              {Object.entries(donnees.total_par_devise).map(([d, m]) => <strong key={d}><Montant valeur={m} devise={d} /> </strong>)}
+            </p>
+            <ul className="liste">
+              {donnees.depenses.map((d) => (
+                <li key={d.id}>
+                  <Link to={`/depenses/${d.id}`} className={`carte lien-carte ${d.status === "annule" ? "annulee" : ""}`}>
+                    <div className="ligne-titre">
+                      <strong>{d.label}</strong>
+                      <Montant valeur={d.is_credit_note ? `-${d.amount_total}` : d.amount_total} devise={d.currency} />
+                    </div>
+                    <span className="discret">{formaterDate(d.expense_date)} · {nomCategorie(d.category_id)}</span>{" "}
+                    <Badge ton={d.status === "annule" ? "neutre" : d.status === "a_verifier" ? "attention" : "ok"}>{STATUTS_DEPENSE[d.status]}</Badge>
+                    {d.documents.length === 0 && d.status !== "annule" && <Badge ton="attention">Sans justificatif</Badge>}
+                    {d.statement_id && <Badge>Compte rendu</Badge>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Etat>
+    </>
+  );
+}
