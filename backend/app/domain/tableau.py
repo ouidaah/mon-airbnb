@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from app.domain.calculs import Mois, Sejour, jours_de_nuit, nuits_par_mois, occupation_du_mois, repartir
+from app.domain.calculs import Blocage, Mois, Sejour, jours_de_nuit, nuits_par_mois, occupation_du_mois, repartir
 
 ZERO = Decimal(0)
 TAXE_DE_PASSAGE = "taxe_sejour_collectee"  # collectée pour l'État : ni revenu, ni charge (§2.2 règle 3)
@@ -68,6 +68,8 @@ class MoisCalcule:
     nuits_reservables: int = 0
     nuits_occupees: int = 0
     sejours_arrives: int = 0
+    nuits_sejours_arrives: int = 0  # nuits totales des séjours arrivés dans le mois (durée moyenne)
+    nuits_bloquees: int = 0
     jours_couverts: int = 0
 
     @property
@@ -121,6 +123,7 @@ def calculer(
     versements: Iterable[VersementT],
     periodes_couvertes: Iterable[tuple[date, date]] = (),  # [début, fin[
     debut_commercialisation: date | None = None,
+    blocages: Iterable[tuple[date, date]] = (),  # blocages qualifiés par le propriétaire [début, fin[
 ) -> dict[Mois, MoisCalcule]:
     """Montants en XOF (0 décimale). Les mois hors de la liste sont ignorés."""
     calc = {m: MoisCalcule(m) for m in mois}
@@ -131,6 +134,7 @@ def calculer(
             continue
         if (s.arrivee.year, s.arrivee.month) in calc:
             calc[(s.arrivee.year, s.arrivee.month)].sejours_arrives += 1
+            calc[(s.arrivee.year, s.arrivee.month)].nuits_sejours_arrives += (s.depart - s.arrivee).days
         poids = nuits_par_mois(s.arrivee, s.depart)
         for type_, montant in s.mouvements:
             if type_ == TAXE_DE_PASSAGE:
@@ -172,11 +176,13 @@ def calculer(
     for debut, fin in periodes_couvertes:
         jours_couverts.update(jours_de_nuit(debut, fin))
     sejours_occ = [Sejour(s.arrivee, s.depart, s.annule) for s in sejours]
+    blocages_occ = [Blocage(debut, fin) for debut, fin in blocages]
     for (a, m), c in calc.items():
-        occ = occupation_du_mois(a, m, sejours_occ, debut_commercialisation=debut_commercialisation)
+        occ = occupation_du_mois(a, m, sejours_occ, blocages_occ, debut_commercialisation=debut_commercialisation)
         c.nuits_calendaires = occ.nuits_calendaires
         c.nuits_hors_commercialisation = occ.nuits_hors_commercialisation
         c.nuits_reservables = occ.nuits_reservables
+        c.nuits_bloquees = occ.nuits_bloquees
         c.nuits_occupees = occ.nuits_occupees
         premier = date(a, m, 1)
         c.jours_couverts = sum(1 for j in jours_de_nuit(premier, premier + timedelta(

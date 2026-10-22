@@ -1,5 +1,8 @@
 from app.models.base import Base
 from app.models.metier import (
+    AirbnbCalendarEvent,
+    CalendarBlock,
+    CalendarSync,
     ConciergeStatement,
     ConciergeStatementLine,
     Document,
@@ -16,7 +19,24 @@ from app.models.metier import (
 from app.models.socle import AppUser, AuditLog, Currency, Property
 
 __all__ = [
-    "AppUser", "AuditLog", "Base", "ConciergeStatement", "ConciergeStatementLine", "Currency", "Document", "Expense",
-    "ExpenseCategory", "ExpenseDocument", "LoginAttempt", "MoneyMovement", "Payout", "Property", "Reservation",
-    "Supplier", "UserSession",
+    "AirbnbCalendarEvent",
+    "AppUser",
+    "AuditLog",
+    "Base",
+    "CalendarBlock",
+    "CalendarSync",
+    "ConciergeStatement",
+    "ConciergeStatementLine",
+    "Currency",
+    "Document",
+    "Expense",
+    "ExpenseCategory",
+    "ExpenseDocument",
+    "LoginAttempt",
+    "MoneyMovement",
+    "Payout",
+    "Property",
+    "Reservation",
+    "Supplier",
+    "UserSession",
 ]

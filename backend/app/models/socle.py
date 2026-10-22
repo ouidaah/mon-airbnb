@@ -49,6 +49,7 @@ class Property(Base):
     commercial_start: Mapped[date | None] = mapped_column(Date)
     commercial_end: Mapped[date | None] = mapped_column(Date)
     airbnb_listing_id: Mapped[str | None] = mapped_column(String(50))
+    ical_url_chiffre: Mapped[str | None] = mapped_column(Text)  # secret : jamais renvoyé par l'API
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

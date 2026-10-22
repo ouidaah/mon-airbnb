@@ -4,6 +4,7 @@
     docker compose exec api python -m app.cli create-admin --username proprietaire --reset-password
     docker compose exec api python -m app.cli importer-comptes-rendus /chemin/fichier.json
     docker compose exec api python -m app.cli importer-depenses /chemin/reprise.json /chemin/justificatifs
+    docker compose exec api python -m app.cli synchroniser-calendrier      (lancé chaque matin par cron)
 
 Le mot de passe est toujours saisi de façon masquée (getpass) : jamais en argument, donc jamais dans
 l'historique du shell ni dans la liste des processus.
@@ -94,6 +95,22 @@ def importer_depenses(chemin: str, dossier: str) -> int:
     return 0
 
 
+def synchroniser_calendrier() -> int:
+    from sqlalchemy.orm import Session
+
+    from app.services.calendrier import LienInvalide, synchroniser
+
+    with Session(get_engine()) as db:
+        try:
+            synchro = synchroniser(db, origine="automatique")
+        except LienInvalide as erreur:
+            print(f"Synchronisation non lancée : {erreur}")
+            return 0
+        db.commit()
+    print(f"{datetime.now(UTC):%Y-%m-%d %H:%M} {synchro.status} : {synchro.message}")
+    return 0 if synchro.status == "ok" else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commandes = parser.add_subparsers(dest="commande", required=True)
@@ -105,9 +122,12 @@ def main(argv: list[str] | None = None) -> int:
     dep = commandes.add_parser("importer-depenses", help="reprendre un lot de dépenses avec justificatifs (JSON)")
     dep.add_argument("chemin")
     dep.add_argument("dossier", help="dossier contenant les justificatifs cités dans le JSON")
+    commandes.add_parser("synchroniser-calendrier", help="lire le calendrier Airbnb (export iCal)")
     args = parser.parse_args(argv)
     if args.commande == "create-admin":
         return create_admin(args.username, args.reset_password)
+    if args.commande == "synchroniser-calendrier":
+        return synchroniser_calendrier()
     if args.commande == "importer-depenses":
         return importer_depenses(args.chemin, args.dossier)
     return importer_comptes_rendus(args.chemin)

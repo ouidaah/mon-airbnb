@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 
+import Calendrier from "../components/Calendrier";
 import { Badge, Champ, Erreur, Etat, Montant } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate, MOUVEMENTS, SOURCES } from "../lib/format";
@@ -74,6 +75,7 @@ function NouvelleReservation({ onEnregistre }: { onEnregistre: () => void }) {
 export default function Reservations() {
   const { donnees, erreur, chargement, recharger } = useApi<Reservation[]>("/api/reservations");
   const [creation, setCreation] = useState(false);
+  const [vue, setVue] = useState<"calendrier" | "liste">("calendrier");
 
   return (
     <>
@@ -81,8 +83,13 @@ export default function Reservations() {
         <h1>Séjours</h1>
         <button onClick={() => setCreation(!creation)}>{creation ? "Fermer" : "+ Nouveau"}</button>
       </div>
+      <div className="onglets" role="tablist">
+        <button role="tab" aria-selected={vue === "calendrier"} className={vue === "calendrier" ? "" : "secondaire"} onClick={() => setVue("calendrier")}>Calendrier</button>
+        <button role="tab" aria-selected={vue === "liste"} className={vue === "liste" ? "" : "secondaire"} onClick={() => setVue("liste")}>Liste</button>
+      </div>
       {creation && <section className="carte"><NouvelleReservation onEnregistre={() => { setCreation(false); recharger(); }} /></section>}
-      <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0 && "Aucun séjour enregistré."}>
+      {vue === "calendrier" && <Calendrier />}
+      {vue === "liste" && <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0 && "Aucun séjour enregistré."}>
         <ul className="liste">
           {donnees?.map((r) => (
             <li key={r.id} className={`carte ${r.status === "annulee" ? "annulee" : ""}`}>
@@ -98,7 +105,7 @@ export default function Reservations() {
             </li>
           ))}
         </ul>
-      </Etat>
+      </Etat>}
     </>
   );
 }

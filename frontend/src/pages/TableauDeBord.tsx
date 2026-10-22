@@ -43,8 +43,8 @@ const FIABILITE: Record<Indicateur["fiabilite"], { texte: string; ton: "ok" | "a
 // Ordre de lecture : d'abord l'argent, puis l'activité, puis les points de contrôle
 const PRINCIPAUX = ["revenu_net", "commission", "depenses", "loyer", "resultat", "resultat_avant_loyer",
   "versements_recus", "tresorerie"];
-const ACTIVITE = ["taux_occupation", "nuits_occupees", "revenu_par_nuit", "cout_menage_par_sejour", "couts_gestion",
-  "investissements", "revenu_brut"];
+const ACTIVITE = ["taux_occupation", "nuits_occupees", "duree_moyenne_sejour", "nuits_bloquees", "revenu_par_nuit",
+  "cout_menage_par_sejour", "couts_gestion", "investissements", "revenu_brut"];
 const CONTROLES = ["sans_justificatif", "a_verifier"];
 
 function formater(i: Indicateur): string {

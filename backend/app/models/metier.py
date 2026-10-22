@@ -242,3 +242,49 @@ class ExpenseDocument(Base):
     expense_id: Mapped[int] = mapped_column(ForeignKey("expense.id"), primary_key=True)
     document_id: Mapped[int] = mapped_column(ForeignKey("document.id"), primary_key=True)
     linked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CalendarBlock(Base):
+    """Blocage saisi par le propriétaire ; seuls ces blocages réduisent les nuits réservables (D13)."""
+
+    __tablename__ = "calendar_block"
+
+    id: Mapped[int] = _id()
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"))
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)  # exclue
+    reason: Mapped[str] = mapped_column(String(30))
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CalendarSync(Base):
+    __tablename__ = "calendar_sync"
+
+    id: Mapped[int] = _id()
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    status: Mapped[str] = mapped_column(String(10))
+    message: Mapped[str | None] = mapped_column(Text)
+    events_total: Mapped[int | None]
+    added: Mapped[int | None]
+    updated: Mapped[int | None]
+    removed: Mapped[int | None]
+    origin: Mapped[str] = mapped_column(String(20), server_default="manuel")
+
+
+class AirbnbCalendarEvent(Base):
+    """Nuits réservées ou bloquées lues dans l'export iCal d'Airbnb (sans nom ni téléphone)."""
+
+    __tablename__ = "airbnb_calendar_event"
+
+    id: Mapped[int] = _id()
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"))
+    uid: Mapped[str] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(10))
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    confirmation_code: Mapped[str | None] = mapped_column(String(20))
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

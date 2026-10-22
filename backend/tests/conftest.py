@@ -11,9 +11,9 @@ from sqlalchemy import create_engine, text
 URL = os.environ.get("TEST_DATABASE_URL")
 BACKEND = Path(__file__).parent.parent
 MOT_DE_PASSE = "Un-mot-de-passe-de-test-solide-2026"
-TABLES_MUTABLES = ("concierge_statement_line", "expense_document", "expense", "money_movement", "payout",
-                   "reservation", "concierge_statement", "document", "user_session", "login_attempt", "audit_log",
-                   "app_user")
+TABLES_MUTABLES = ("airbnb_calendar_event", "calendar_sync", "calendar_block", "concierge_statement_line",
+                   "expense_document", "expense", "money_movement", "payout", "reservation", "concierge_statement",
+                   "document", "user_session", "login_attempt", "audit_log", "app_user")
 
 besoin_db = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL absente (exécuté en CI)")
 
@@ -51,6 +51,7 @@ def db_vide(base_migree, tmp_path, monkeypatch):
         c.execute(text("ALTER TABLE audit_log ENABLE TRIGGER audit_log_append_only"))
         c.execute(text("DELETE FROM expense_category WHERE system_key IS NULL"))
         c.execute(text("DELETE FROM supplier WHERE kind <> 'conciergerie'"))
+        c.execute(text("UPDATE property SET ical_url_chiffre = NULL"))
     yield base_migree
     _reinitialiser_caches()
 

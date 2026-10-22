@@ -174,3 +174,26 @@ svg path:hover { fill-opacity: 0.8; }
   .details-empilees { grid-template-columns: 1fr; gap: 0.1rem; }
   .details-empilees dd { text-align: left; margin-bottom: 0.5rem; }
 }
+
+/* Calendrier (Sprint 3) — couleurs des séjours reprises de la palette validée ; écarts : rouge + « ! » (jamais la couleur seule) */
+.onglets { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.legende-calendrier { list-style: none; padding: 0; margin: 0 0 0.75rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.8rem; color: var(--discret); }
+.legende-calendrier li { display: inline-flex; align-items: center; gap: 0.3rem; }
+.case-sejour, .case-blocage { display: inline-block; width: 0.9rem; height: 0.9rem; border-radius: 3px; }
+.case-sejour.serie-1 { background: var(--serie-1); } .case-sejour.serie-2 { background: var(--serie-2); }
+.case-blocage { background: repeating-linear-gradient(45deg, var(--discret) 0 2px, transparent 2px 5px); border: 1px solid var(--discret); }
+.grille-calendrier { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-bottom: 0.75rem; }
+.entete-jour { text-align: center; font-size: 0.75rem; color: var(--discret); padding-bottom: 0.2rem; }
+.jour { position: relative; min-height: 2.9rem; padding: 0.2rem; border-radius: 6px; border: 1px solid var(--bordure);
+  background: var(--surface); color: var(--texte); text-align: left; display: flex; align-items: flex-start; font-size: 0.85rem; }
+.jour.occupe.serie-1 { background: var(--serie-1); color: #fff; border-color: transparent; }
+.jour.occupe.serie-2 { background: var(--serie-2); color: #fff; border-color: transparent; }
+.jour.bloque-vous { background: repeating-linear-gradient(45deg, var(--bordure) 0 3px, transparent 3px 7px), var(--surface); }
+.jour.choisi { outline: 2px solid var(--texte); outline-offset: 1px; }
+.repere-airbnb { display: inline-block; width: 0.9rem; height: 0.3rem; border-radius: 2px; background: var(--texte); opacity: 0.55; }
+.jour .repere-airbnb { position: absolute; left: 0.25rem; bottom: 0.25rem; width: calc(100% - 0.5rem); }
+.jour.occupe .repere-airbnb { background: #fff; opacity: 0.8; }
+.repere-airbnb.bloque { background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 5px); }
+.marque-ecart { display: inline-flex; align-items: center; justify-content: center; width: 1rem; height: 1rem; border-radius: 50%;
+  background: var(--alerte); color: #fff; font-weight: 700; font-size: 0.7rem; }
+.jour .marque-ecart { position: absolute; top: 0.15rem; right: 0.15rem; }

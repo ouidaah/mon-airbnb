@@ -15,7 +15,7 @@ export class ErreurApi extends Error {
   }
 }
 
-type Options = { methode?: "GET" | "POST" | "PATCH" | "DELETE"; corps?: unknown; formulaire?: FormData };
+type Options = { methode?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; corps?: unknown; formulaire?: FormData };
 
 function messageErreur(detail: unknown, statut: number): string {
   if (typeof detail === "string") return detail;

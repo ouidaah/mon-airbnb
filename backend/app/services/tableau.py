@@ -14,7 +14,15 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.domain.tableau import DepenseT, MoisCalcule, SejourT, VersementT, calculer, mois_entre
-from app.models import ConciergeStatement, Expense, ExpenseCategory, ExpenseDocument, Payout, Reservation
+from app.models import (
+    CalendarBlock,
+    ConciergeStatement,
+    Expense,
+    ExpenseCategory,
+    ExpenseDocument,
+    Payout,
+    Reservation,
+)
 from app.services.comptes_rendus import logement
 
 DEFINITIONS = {
@@ -41,12 +49,17 @@ DEFINITIONS = {
     "tresorerie": ("Trésorerie de l'activité", "Versements reçus − dépenses payées par vous pendant la période. Les "
                    "dépenses réglées par la conciergerie sont déjà déduites de ce qu'elle doit vous reverser."),
     "taux_occupation": ("Taux d'occupation", "Nuits occupées ÷ nuits réservables × 100. Les nuits avant la mise en "
-                        "location (06/10/2025) ne sont pas réservables. Les blocages de calendrier seront pris en "
-                        "compte au Sprint 3. Les mois sans compte rendu sont exclus (données insuffisantes)."),
+                        "location (06/10/2025) et celles que vous avez bloquées ne sont pas réservables. Les mois "
+                        "sans compte rendu sont exclus (données insuffisantes)."),
     "nuits_occupees": ("Nuits occupées", "Nuits des séjours non annulés tombant dans les mois couverts par un "
                        "compte rendu."),
     "revenu_par_nuit": ("Revenu net par nuit occupée", "Revenu net ÷ nuits occupées. Pour les séjours issus des "
                         "comptes rendus, le ménage éventuellement facturé au voyageur est inclus."),
+    "duree_moyenne_sejour": ("Durée moyenne des séjours", "Nuits des séjours arrivés pendant la période ÷ "
+                             "nombre de ces séjours."),
+    "nuits_bloquees": ("Nuits bloquées par vous", "Nuits que vous avez bloquées (usage personnel, travaux, "
+                       "non commercialisé) : elles sont retirées des nuits réservables. Les dates bloquées sur "
+                       "Airbnb sans explication ne le sont pas."),
     "cout_menage_par_sejour": ("Coût du ménage par séjour", "Dépenses de ménage de la période ÷ nombre de séjours "
                                "arrivés dans la période."),
     "couts_gestion": ("Coûts de gestion", "(Commission + ménage) ÷ revenu net × 100."),
@@ -67,6 +80,10 @@ def _pct(numerateur: Decimal | int, denominateur: Decimal | int) -> Decimal | No
     if not denominateur:
         return None
     return (Decimal(numerateur) * 100 / Decimal(denominateur)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
+def _div1(numerateur: int, denominateur: int) -> Decimal | None:
+    return None if not denominateur else (Decimal(numerateur) / denominateur).quantize(Decimal("0.1"), ROUND_HALF_UP)
 
 
 def _div(numerateur: Decimal, denominateur: int | Decimal) -> Decimal | None:
@@ -101,22 +118,24 @@ def charger(db: Session):
     versements = [VersementT(p.bank_received_on or p.payout_date, p.amount)
                   for p in db.scalars(select(Payout).where(Payout.property_id == bien.id)) if p.currency == "XOF"]
     periodes = [(s.period_start, s.period_end) for s in db.scalars(select(ConciergeStatement))]
+    blocages = [(b.start_date, b.end_date) for b in db.scalars(select(CalendarBlock).where(
+        CalendarBlock.property_id == bien.id))]
     if hors_devise:
         avertissements.append(f"{hors_devise} élément(s) dans une autre devise que le FCFA ne sont pas inclus.")
     noms = {c.system_key or f"cat:{c.id}": (c.name, c.nature) for c in categories.values()}
-    return bien, sejours, depenses, versements, periodes, noms, avertissements
+    return bien, sejours, depenses, versements, periodes, noms, avertissements, blocages
 
 
 def tableau_de_bord(db: Session, debut: str | None, fin: str | None, aujourd_hui: date | None = None) -> dict:
     aujourd_hui = aujourd_hui or date.today()
-    bien, sejours, depenses, versements, periodes, noms, avertissements = charger(db)
+    bien, sejours, depenses, versements, periodes, noms, avertissements, blocages = charger(db)
     origine = bien.commercial_start or aujourd_hui
     m_debut = _mois(debut, (origine.year, origine.month))
     m_fin = _mois(fin, (aujourd_hui.year, aujourd_hui.month))
     if m_fin < m_debut:
         m_debut, m_fin = m_fin, m_debut
     liste = mois_entre(m_debut, m_fin)
-    calc = calculer(liste, sejours, depenses, versements, periodes, bien.commercial_start)
+    calc = calculer(liste, sejours, depenses, versements, periodes, bien.commercial_start, blocages)
     mois = [calc[m] for m in liste]
 
     total = MoisCalcule(m_debut)
@@ -125,9 +144,11 @@ def tableau_de_bord(db: Session, debut: str | None, fin: str | None, aujourd_hui
     revenu_mois_couverts = Decimal(0)
     for c in mois:
         for champ in ("revenu_net", "revenu_brut", "revenu_hebergement", "revenu_declare", "charges_exploitation",
-                      "investissements", "encaissements", "decaissements", "sejours_arrives"):
+                      "investissements", "encaissements", "decaissements", "sejours_arrives",
+                      "nuits_sejours_arrives"):
             setattr(total, champ, getattr(total, champ) + getattr(c, champ))
         if c.couverture != "non_couvert":
+            total.nuits_bloquees += c.nuits_bloquees
             total.nuits_reservables += c.nuits_reservables
             total.nuits_occupees += c.nuits_occupees
             revenu_mois_couverts += c.revenu_net
@@ -169,6 +190,9 @@ def tableau_de_bord(db: Session, debut: str | None, fin: str | None, aujourd_hui
         indicateur("nuits_occupees", total.nuits_occupees, "nuits", fiab_revenu),
         indicateur("revenu_par_nuit", _div(revenu_mois_couverts, total.nuits_occupees), fiabilite=fiab_revenu),
         indicateur("cout_menage_par_sejour", _div(menage, total.sejours_arrives)),
+        indicateur("duree_moyenne_sejour", _div1(total.nuits_sejours_arrives, total.sejours_arrives), "nuits",
+                   fiab_revenu),
+        indicateur("nuits_bloquees", total.nuits_bloquees, "nuits", "verifie"),
         indicateur("couts_gestion", _pct(commission + menage, total.revenu_net), "%"),
         indicateur("sans_justificatif", sans_piece, "nombre", "verifie"),
         indicateur("a_verifier", a_verifier, "nombre", "verifie"),

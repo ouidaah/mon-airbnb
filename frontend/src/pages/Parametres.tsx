@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import { Badge, Champ, Erreur } from "../components/ui";
 import { api } from "../lib/api";
-import { NATURES } from "../lib/format";
+import { formaterDate, NATURES } from "../lib/format";
 import type { Categorie, Fournisseur } from "../lib/types";
 import { useApi } from "../lib/useApi";
 
@@ -123,6 +123,66 @@ function MotDePasse() {
   );
 }
 
+type Synchro = { date: string; status: string; message: string | null; origine: string };
+type EtatCalendrier = { configure: boolean; lien_masque: string | null; derniere: Synchro | null; historique: Synchro[] };
+
+function CalendrierAirbnb() {
+  const { donnees: etat, recharger } = useApi<EtatCalendrier>("/api/calendrier/synchronisation");
+  const [lien, setLien] = useState("");
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [envoi, setEnvoi] = useState(false);
+
+  const agir = async (action: () => Promise<unknown>) => {
+    setErreur(null);
+    setEnvoi(true);
+    try {
+      await action();
+      setLien("");
+      recharger();
+    } catch (err) {
+      setErreur((err as Error).message);
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
+  return (
+    <section className="carte" aria-label="Calendrier Airbnb">
+      <h2>Calendrier Airbnb</h2>
+      <p className="discret">
+        Dans Airbnb : Calendrier → Disponibilités → Synchroniser les calendriers → <strong>Exporter le calendrier</strong>,
+        puis collez le lien ici. Il reste confidentiel : il est chiffré et n'est plus jamais affiché en entier.
+      </p>
+      {etat?.configure && (
+        <dl className="details details-empilees">
+          <dt>Lien enregistré</dt><dd>{etat.lien_masque}</dd>
+          <dt>Dernière synchronisation</dt>
+          <dd>
+            {etat.derniere ? (
+              <>{formaterDate(etat.derniere.date)} <Badge ton={etat.derniere.status === "ok" ? "ok" : "alerte"}>{etat.derniere.status === "ok" ? "Réussie" : "Échec"}</Badge> {etat.derniere.message}</>
+            ) : "jamais"}
+          </dd>
+        </dl>
+      )}
+      <form className="ligne-charge" onSubmit={(e) => { e.preventDefault(); agir(() => api("/api/calendrier/lien", { methode: "PUT", corps: { url: lien } })); }}>
+        <input type="url" aria-label="Lien d'export du calendrier Airbnb" placeholder="https://www.airbnb.fr/calendar/ical/…"
+          value={lien} onChange={(e) => setLien(e.target.value)} autoComplete="off" spellCheck={false} required />
+        <button type="submit" disabled={envoi}>{etat?.configure ? "Remplacer" : "Enregistrer"}</button>
+      </form>
+      {etat?.configure && (
+        <p>
+          <button disabled={envoi} onClick={() => agir(() => api("/api/calendrier/synchroniser", { methode: "POST" }))}>
+            {envoi ? "Synchronisation…" : "Synchroniser maintenant"}
+          </button>{" "}
+          <button className="secondaire" disabled={envoi} onClick={() => agir(() => api("/api/calendrier/lien", { methode: "DELETE" }))}>Retirer le lien</button>
+        </p>
+      )}
+      <p className="discret">Synchronisation automatique chaque matin à 6 h.</p>
+      <Erreur message={erreur} />
+    </section>
+  );
+}
+
 export default function Parametres({ utilisateur, onDeconnexion }: { utilisateur: string; onDeconnexion: () => void }) {
   return (
     <>
@@ -132,6 +192,7 @@ export default function Parametres({ utilisateur, onDeconnexion }: { utilisateur
         <p><Link to="/versements">Versements reçus de la conciergerie</Link></p>
         <button className="secondaire" onClick={onDeconnexion}>Se déconnecter</button>
       </section>
+      <CalendrierAirbnb />
       <Categories />
       <Fournisseurs />
       <MotDePasse />
