@@ -1,6 +1,26 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 0 en cours.** Étapes 1 à 3 (socle local) terminées le 22/10/2026. Rien n'a encore été envoyé sur GitHub ni installé sur le VPS.
+Statut : **Sprint 0 terminé** (22/10/2026), en attente de validation avant le Sprint 1.
+
+En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/exploitation.md](docs/exploitation.md)
+
+## Bilan du Sprint 0 (22/10/2026)
+
+| # | Critère d'acceptation | Résultat |
+|---|---|---|
+| 1 | Documents validés, questions bloquantes tranchées | ✅ Décisions D1 à D8 prises. Q3 (exports Airbnb) : indisponibles, remplacés par les comptes rendus de la conciergerie ; Q4 : historique depuis le 06/10/2025 ; Q5 : XOF (contrat) |
+| 2 | Dépôt privé sans secret | ✅ github.com/ouidaah/mon-airbnb, scan gitleaks vert |
+| 3 | Build en CI, images publiées | ✅ GHCR privé |
+| 4 | Tests en CI | ✅ backend 50 (dont 3 sur PostgreSQL), frontend 3 |
+| 5 | Migrations montée/descente/montée, journal en ajout seul | ✅ en CI |
+| 6 | HTTPS, redirection, certificat | ✅ `/api/health` 200, HTTP → 301, Let's Encrypt jusqu'au 20/01/2027 |
+| 7 | Isolation | ✅ vus d'Internet : 80/443 ouverts, 8400/5432/8000 fermés ; les 6 autres conteneurs n'ont pas redémarré |
+| 8 | Mémoire au repos < 500 Mo | ✅ ≈ 201 Mo (web 15, api 141, db 45) |
+| 9 | Sauvegarde, copie vers le PC, restauration réelle | ✅ restauration vérifiée identique table par table ; copie vers le PC vérifiée. ⏳ 1re exécution nocturne du cron (03h30) à confirmer le 23/10 |
+| 10 | Guide d'exploitation | ✅ [docs/exploitation.md](docs/exploitation.md) |
+| 11 | Aucune modification hors périmètre | ✅ uniquement : `/apps/mon-airbnb`, vhost Nginx `mon-airbnb.conf` + certificat, 1 ligne cron, connexion GHCR (`/root/.docker/config.json`, passé en chmod 600) |
+
+Limites restantes : déploiement lancé à la main (`deploy/deploy.sh`), le déploiement automatique depuis GitHub pourra être ajouté plus tard ; le compte administrateur et la connexion arrivent au Sprint 1 : **l'application ne contient encore aucune donnée sensible**.
 
 ## Documents de cadrage
 | # | Document |
