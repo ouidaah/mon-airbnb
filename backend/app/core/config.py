@@ -21,6 +21,18 @@ class Settings(BaseSettings):
     login_ip_max_failures: int = 20
     upload_max_bytes: int = 15 * 1024 * 1024
 
+    # Relance automatique du compte rendu (envoi depuis la boîte Gmail du propriétaire, mot de passe d'application)
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    relance_active: bool = False
+    relance_destinataire: str = ""
+    relance_copie: str = ""
+    relance_signature: str = "Alex Cahon"
+    relance_delai_jours: int = 45  # article 5 du contrat : 30 à 45 jours
+    relance_intervalle_jours: int = 7
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

@@ -5,6 +5,7 @@
     docker compose exec api python -m app.cli importer-comptes-rendus /chemin/fichier.json
     docker compose exec api python -m app.cli importer-depenses /chemin/reprise.json /chemin/justificatifs
     docker compose exec api python -m app.cli synchroniser-calendrier      (lancé chaque matin par cron)
+    docker compose exec api python -m app.cli relancer-compte-rendu [--essai]   (cron quotidien)
 
 Le mot de passe est toujours saisi de façon masquée (getpass) : jamais en argument, donc jamais dans
 l'historique du shell ni dans la liste des processus.
@@ -111,6 +112,19 @@ def synchroniser_calendrier() -> int:
     return 0 if synchro.status == "ok" else 1
 
 
+def relancer_compte_rendu(essai: bool) -> int:
+    from sqlalchemy.orm import Session
+
+    from app.services.relances import executer
+
+    with Session(get_engine()) as db:
+        resultat = executer(db, essai=essai)
+        if not essai:
+            db.commit()
+    print(f"{datetime.now(UTC):%Y-%m-%d %H:%M} {resultat}")
+    return 1 if "erreur" in resultat.split("\n")[0] else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commandes = parser.add_subparsers(dest="commande", required=True)
@@ -123,9 +137,13 @@ def main(argv: list[str] | None = None) -> int:
     dep.add_argument("chemin")
     dep.add_argument("dossier", help="dossier contenant les justificatifs cités dans le JSON")
     commandes.add_parser("synchroniser-calendrier", help="lire le calendrier Airbnb (export iCal)")
+    rel = commandes.add_parser("relancer-compte-rendu", help="relancer la conciergerie si le délai est dépassé")
+    rel.add_argument("--essai", action="store_true", help="affiche le message sans rien envoyer")
     args = parser.parse_args(argv)
     if args.commande == "create-admin":
         return create_admin(args.username, args.reset_password)
+    if args.commande == "relancer-compte-rendu":
+        return relancer_compte_rendu(args.essai)
     if args.commande == "synchroniser-calendrier":
         return synchroniser_calendrier()
     if args.commande == "importer-depenses":

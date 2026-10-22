@@ -24,3 +24,4 @@ known-third-party = ["alembic"]
 
 [tool.ruff.lint.per-file-ignores]
 "alembic/versions/*" = ["E501", "S608"]  # SQL de migration construit uniquement avec des constantes
+"app/services/relances.py" = ["E501"]  # corps d'e-mail : un paragraphe par ligne, mis en forme par la messagerie
