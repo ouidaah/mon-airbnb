@@ -1,8 +1,26 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 0 terminé** (22/10/2026), en attente de validation avant le Sprint 1.
+Statut : **Sprint 1 validé** (22/10/2026). Sprint 2 en préparation.
 
 En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/exploitation.md](docs/exploitation.md)
+
+## Bilan du Sprint 1 (22/10/2026, validé)
+
+| # | Critère d'acceptation | Résultat |
+|---|---|---|
+| 1 | Toutes les routes protégées | ✅ test automatique sur toutes les routes de l'API (401) ; vérifié depuis Internet, justificatifs compris |
+| 2 | CSRF | ✅ modification sans jeton → 403 (test + vérification en local) |
+| 3 | Blocage après 5 échecs | ✅ applicatif (1, 5 puis 15 min, même avec le bon mot de passe) + Nginx (429 au-delà de 5 tentatives rapprochées, vérifié en production) |
+| 4 | Aucun mot de passe en clair | ✅ Argon2id ; saisie masquée en ligne de commande ; absent du journal (test) |
+| 5 | Reprise des 10 comptes rendus | ✅ en production : 10 comptes rendus, 23 séjours, 201 nuits, 50 dépenses (652 943), parts annoncées 3 221 158 ; écarts des n°1, 9 et 10 signalés |
+| 6 | Solde dû sur l'accueil | ✅ 3 221 158 FCFA annoncés, 0 reçu ; + widget de synthèse des écarts (impact sur les parts : +1,20 FCFA) |
+| 7 | Dépenses : annulation, historique, concurrence | ✅ tests |
+| 8 | Non-chevauchement des séjours | ✅ contrainte en base + tests |
+| 9 | Justificatifs : type réel, dédoublonnage | ✅ tests |
+| 10 | Utilisable sur iPhone | ✅ validé par le propriétaire le 22/10/2026 |
+| 11 | Montants exacts | ✅ API en chaînes décimales, float refusé ; navigateur en centimes entiers |
+
+Tests : 72 backend + 9 frontend. Reste à confirmer : 1re sauvegarde nocturne (cron 03h30, nuit du 22 au 23/10).
 
 ## Bilan du Sprint 0 (22/10/2026)
 
