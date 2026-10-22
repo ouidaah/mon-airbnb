@@ -1,8 +1,22 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 1 validé** (22/10/2026). Sprint 2 en préparation.
+Statut : **Sprint 2 livré** (22/10/2026), en attente de validation.
 
 En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/exploitation.md](docs/exploitation.md)
+
+## Bilan du Sprint 2 (22/10/2026)
+
+| # | Critère d'acceptation | Résultat |
+|---|---|---|
+| 1 | Répartition mensuelle sans perte | ✅ somme des 12 mois = totaux d'origine, à l'unité (tests sur l'historique réel) |
+| 2 | Totaux oct. 2025 → sept. 2026 | ✅ revenu 4 679 389 · dépenses d'exploitation 623 943 · investissements 29 000 · commission 805 287 · **résultat estimé 3 250 159** · versements reçus 0. *Correction du critère : le résultat n'est pas égal aux parts annoncées (3 221 159), car il exclut les 29 000 FCFA d'équipement (ventilateur, poubelle) que la conciergerie a déduits du bénéfice avant commission — c'est la règle « investissements hors résultat ».* |
+| 3 | Brut / net / versements jamais additionnés ; investissements hors résultat | ✅ tests ; revenu brut « non disponible » (aucun export Airbnb) |
+| 4 | Mois non couvert = « données insuffisantes » | ✅ sept. et oct. 2026 sans taux d'occupation ; exclus des taux et moyennes (le taux global passe de 51,4 % trompeur à **59,1 %**) ; juil. et août signalés partiels |
+| 5 | Définition et fiabilité sur chaque indicateur | ✅ 15 indicateurs |
+| 6 | Exemples du document 02 | ✅ janvier : résultat +21 720, trésorerie −239 800 |
+| 7 | Lisible sur iPhone, rapide | ✅ rendu vérifié par capture à 390 px ; calcul de tout l'historique en une requête |
+
+Tests : 81 backend + 10 frontend.
 
 ## Bilan du Sprint 1 (22/10/2026, validé)
 

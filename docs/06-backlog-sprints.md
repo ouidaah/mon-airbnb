@@ -71,7 +71,7 @@ P2 : graphiques (revenus/dépenses, résultat, catégories, coûts de gestion) �
 
 **Critères d'acceptation du Sprint 2**
 1. Pour chaque mois, la somme des montants répartis est exactement égale aux montants d'origine (aucun franc perdu ni créé), vérifié sur les 10 comptes rendus.
-2. Sur la période oct. 2025 → sept. 2026 : revenu déclaré 4 679 389, dépenses 652 943, commission annoncée 805 287, résultat estimé = 3 221 159 (± arrondis), versements reçus 0.
+2. Sur la période oct. 2025 → sept. 2026 : revenu déclaré 4 679 389, dépenses 652 943 (dont 29 000 d'investissements), commission annoncée 805 287, résultat estimé 3 250 159 (investissements exclus), versements reçus 0.
 3. Brut, net et versements ne sont jamais additionnés ; les investissements n'entrent pas dans le résultat.
 4. Un mois non couvert par un compte rendu affiche « données insuffisantes », jamais 0 ; un mois partiellement couvert est signalé.
 5. Chaque indicateur affiche sa définition et sa fiabilité (déclaré / vérifié / estimé).
