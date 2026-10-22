@@ -108,6 +108,25 @@ P2 : import iCal Airbnb (lecture seule) · graphique d'occupation.
 5. Le recoupement est testé sur des cas chiffrés (séjour non déclaré, séjour déclaré absent, blocage Agence) et formulé en termes neutres.
 6. Calendrier mensuel lisible sur iPhone (vérifié par capture à 390 px).
 
+### Plan détaillé du Sprint 4 (lancé le 22/10/2026)
+
+**Fichier de référence** : export « Réservations » d'Airbnb accessible au co-hôte (colonnes en français, montant « Revenus » en euros = montant revenant à l'hôte). Voir docs/10.
+
+| Lot | Contenu |
+|---|---|
+| 4a — Adaptateur | Détection du format par les en-têtes (aucun format supposé), lecture tolérante (BOM, `;` ou `,`, montants `329,22 €`), adaptateur versionné et documenté (docs/adaptateurs-import.md) ; minimisation : prénom + initiale du nom, téléphone jamais lu |
+| 4b — Import en deux temps | Dépôt → **prévisualisation** (nouvelle, rapprochée, dates différentes, déjà importée, ignorée, rejetée + motif) → totaux → **confirmation** → rapport ; fichier original conservé ; historique ; annulation d'un import confirmé tant que rien n'en dépend ; réimport sans doublon |
+| 4c — Rapprochement | Séjour par séjour : dates Airbnb / déclarées, revenu Airbnb (€ et équivalent FCFA à la parité 655,957), montant déclaré, écart, taux implicite ; statuts : concordant, écart de change, écart de montant, dates différentes, non déclaré, déclaré absent d'Airbnb |
+| 4d — Cohérence avec le tableau de bord | Les montants Airbnb (en €) ne s'ajoutent jamais aux montants déclarés : un séjour Airbnb pas encore déclaré est compté en nuits, et son revenu signalé « en attente de compte rendu » ; un compte rendu saisi ensuite se rattache au séjour importé |
+
+**Critères d'acceptation du Sprint 4**
+1. Le fichier réel `reservations.csv` est reconnu, prévisualisé et importé ; réimporté, il ne crée rien.
+2. Le rapprochement retrouve exactement les constats du document 10 : 12 séjours concordants dont 11 aux mêmes dates (écart de change cumulé ≈ −4 660), le séjour d'U. en dates différentes (+59 104), 2 séjours de septembre non déclarés (≈ 211 179).
+3. Un format inconnu, une colonne manquante, une date ou un montant illisible produisent un refus ou un rejet de ligne motivé, jamais une supposition.
+4. Aucun double comptage : le revenu du tableau de bord est inchangé par l'import (4 679 389 sur oct. 2025 → sept. 2026) ; les nuits des séjours non déclarés sont comptées dans leur mois (taux non calculé tant que le mois n'est couvert par aucun compte rendu) et leur revenu signalé à part.
+5. Un import confirmé peut être annulé tant qu'aucun compte rendu ne s'y est rattaché.
+6. Écrans utilisables sur iPhone (capture à 390 px).
+
 ## Sprint 4 — Import CSV Airbnb et rapprochement
 P1 : adaptateurs construits sur **vos fichiers réels** (exports Airbnb transmis par la conciergerie **et** relevés ou rapports de la conciergerie) · import du relevé bancaire des reversements (source `vérifié`) · contrôle de recoupement : nuits déclarées / nuits du calendrier co-hôte · prévisualisation · doublons · réservations connues · rejets corrigeables · rapport · historique · annulation d'import · rapprochement versement ↔ mouvements · écarts de versement et de change.
 **Acceptation** : réimporter le même fichier crée 0 ligne ; la somme importée égale la somme du fichier (contrôle affiché) ; chaque ligne rejetée indique un motif lisible.

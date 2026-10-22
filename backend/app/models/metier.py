@@ -16,7 +16,7 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import INET
+from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -156,6 +156,13 @@ class Reservation(Base):
     currency: Mapped[str] = mapped_column(ForeignKey("currency.code"), server_default="XOF")
     statement_id: Mapped[int | None] = mapped_column(ForeignKey("concierge_statement.id"))
     notes: Mapped[str | None] = mapped_column(Text)
+    # Ce que dit Airbnb du séjour (import d'un export Airbnb) : sert au rapprochement, jamais au revenu
+    airbnb_check_in: Mapped[date | None] = mapped_column(Date)
+    airbnb_check_out: Mapped[date | None] = mapped_column(Date)
+    airbnb_revenu: Mapped[Decimal | None] = mapped_column(Montant)
+    airbnb_devise: Mapped[str | None] = mapped_column(String(3))
+    airbnb_statut: Mapped[str | None] = mapped_column(String(60))
+    airbnb_import_id: Mapped[int | None] = mapped_column(ForeignKey("import_batch.id"))
     version: Mapped[int] = mapped_column(server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -305,3 +312,37 @@ class EmailReminder(Base):
     subject: Mapped[str] = mapped_column(String(300))
     status: Mapped[str] = mapped_column(String(10))
     message: Mapped[str | None] = mapped_column(Text)
+
+
+class ImportBatch(Base):
+    __tablename__ = "import_batch"
+
+    id: Mapped[int] = _id()
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"))
+    kind: Mapped[str] = mapped_column(String(40))
+    adapter_key: Mapped[str] = mapped_column(String(60))
+    adapter_version: Mapped[str] = mapped_column(String(10))
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("document.id"))
+    original_filename: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(15))
+    counts: Mapped[dict] = mapped_column(JSONB, server_default="{}")
+    coverage_start: Mapped[date | None] = mapped_column(Date)
+    coverage_end: Mapped[date | None] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    rows: Mapped[list["ImportRow"]] = relationship(order_by="ImportRow.row_number", lazy="selectin")
+
+
+class ImportRow(Base):
+    __tablename__ = "import_row"
+
+    id: Mapped[int] = _id()
+    import_id: Mapped[int] = mapped_column(ForeignKey("import_batch.id"))
+    row_number: Mapped[int]
+    normalized: Mapped[dict | None] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(20))
+    messages: Mapped[list] = mapped_column(JSONB, server_default="[]")
+    reservation_id: Mapped[int | None] = mapped_column(ForeignKey("reservation.id"))
+    created_reservation: Mapped[bool] = mapped_column(server_default="false")

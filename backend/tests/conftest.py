@@ -12,9 +12,9 @@ URL = os.environ.get("TEST_DATABASE_URL")
 BACKEND = Path(__file__).parent.parent
 MOT_DE_PASSE = "Un-mot-de-passe-de-test-solide-2026"
 TABLES_MUTABLES = (
-    "email_reminder", "airbnb_calendar_event", "calendar_sync", "calendar_block", "concierge_statement_line",
-    "expense_document", "expense", "money_movement", "payout", "reservation", "concierge_statement", "document",
-    "user_session", "login_attempt", "audit_log", "app_user",
+    "import_row", "import_batch", "email_reminder", "airbnb_calendar_event", "calendar_sync", "calendar_block",
+    "concierge_statement_line", "expense_document", "expense", "money_movement", "payout", "reservation",
+    "concierge_statement", "document", "user_session", "login_attempt", "audit_log", "app_user",
 )
 
 besoin_db = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL absente (exécuté en CI)")

@@ -80,30 +80,60 @@ def logement(db: Session) -> Property:
     return db.scalar(select(Property).order_by(Property.id))
 
 
+def _sejour_importe_seul(db: Session, cr: ConciergeStatement, s: SejourDeclare) -> Reservation | None:
+    """Séjour créé par un import Airbnb, pas encore repris dans un compte rendu, chevauchant le séjour déclaré."""
+    candidats = list(db.scalars(select(Reservation).where(
+        Reservation.property_id == cr.property_id, Reservation.status != "annulee",
+        Reservation.check_in < s.check_out, Reservation.check_out > s.check_in)))
+    if len(candidats) == 1 and candidats[0].airbnb_import_id is not None and not any(
+            m.kind == "montant_declare" for m in candidats[0].movements):
+        return candidats[0]
+    return None
+
+
+def _refus_chevauchement(position: int, s: SejourDeclare) -> HTTPException:
+    return HTTPException(409, f"Séjour n°{position} ({s.guest_label or 'sans nom'}, du {s.check_in:%d/%m/%Y} au "
+                              f"{s.check_out:%d/%m/%Y}) : chevauche une réservation déjà enregistrée.")
+
+
 def _creer_sejour(db: Session, cr: ConciergeStatement, position: int, s: SejourDeclare) -> Reservation:
-    """Réutilise une réservation active aux mêmes dates (ressaisie), sinon la crée."""
+    """Rattache le séjour déclaré à un séjour existant (mêmes dates, ou séjour importé d'Airbnb), sinon le crée.
+
+    Le montant déclaré est ajouté s'il manque : un séjour importé d'Airbnb reçoit ainsi son revenu déclaré, et une
+    ressaisie du même séjour ne le compte pas deux fois. Les dates Airbnb restent conservées (champs airbnb_*).
+    """
     existante = db.scalar(select(Reservation).where(
         Reservation.property_id == cr.property_id, Reservation.check_in == s.check_in,
         Reservation.check_out == s.check_out, Reservation.status != "annulee"))
-    if existante:
-        return existante
-    reservation = Reservation(property_id=cr.property_id, source=s.source, check_in=s.check_in,
-                              check_out=s.check_out, guest_label=s.guest_label or None, currency=cr.currency,
-                              statement_id=cr.id, notes=s.note)
-    try:
-        with db.begin_nested():
-            db.add(reservation)
-            db.flush()
-    except IntegrityError as erreur:
-        if "ex_reservation_chevauchement" in str(erreur.orig):
-            raise HTTPException(409, f"Séjour n°{position} ({s.guest_label or 'sans nom'}, "
-                                     f"du {s.check_in:%d/%m/%Y} au {s.check_out:%d/%m/%Y}) : "
-                                     "chevauche une réservation déjà enregistrée.") from None
-        raise
-    db.add(MoneyMovement(property_id=cr.property_id, reservation_id=reservation.id, kind="montant_declare",
-                         amount=s.amount, currency=cr.currency, movement_date=s.check_in, source="compte_rendu",
-                         natural_key=f"cr:{cr.property_id}:{cr.number}:sejour:{position}"))
-    return reservation
+    if existante is None and (importe := _sejour_importe_seul(db, cr, s)) is not None:
+        try:
+            with db.begin_nested():
+                importe.check_in, importe.check_out = s.check_in, s.check_out  # dates déclarées
+                db.flush()
+        except IntegrityError:
+            raise _refus_chevauchement(position, s) from None
+        existante = importe
+    if existante is None:
+        existante = Reservation(property_id=cr.property_id, source=s.source, check_in=s.check_in,
+                                check_out=s.check_out, guest_label=s.guest_label or None, currency=cr.currency,
+                                statement_id=cr.id, notes=s.note)
+        try:
+            with db.begin_nested():
+                db.add(existante)
+                db.flush()
+        except IntegrityError as erreur:
+            if "ex_reservation_chevauchement" in str(erreur.orig):
+                raise _refus_chevauchement(position, s) from None
+            raise
+    if existante.statement_id is None:
+        existante.statement_id = cr.id
+    if not any(m.kind == "montant_declare" for m in existante.movements):
+        db.add(MoneyMovement(property_id=cr.property_id, reservation_id=existante.id, kind="montant_declare",
+                             amount=s.amount, currency=cr.currency, movement_date=s.check_in, source="compte_rendu",
+                             natural_key=f"cr:{cr.property_id}:{cr.number}:sejour:{position}"))
+        db.flush()
+        db.refresh(existante)
+    return existante
 
 
 def _creer_charge(db: Session, cr: ConciergeStatement, conciergerie: Supplier, c: ChargeDeclaree) -> Expense | None:

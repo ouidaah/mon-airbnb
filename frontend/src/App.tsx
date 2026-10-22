@@ -10,6 +10,8 @@ import Depense from "./pages/Depense";
 import Depenses from "./pages/Depenses";
 import NouveauCompteRendu from "./pages/NouveauCompteRendu";
 import Parametres from "./pages/Parametres";
+import Imports from "./pages/Imports";
+import Rapprochement from "./pages/Rapprochement";
 import Reservations from "./pages/Reservations";
 import TableauDeBord from "./pages/TableauDeBord";
 import Versements from "./pages/Versements";
@@ -65,6 +67,8 @@ export default function App() {
           <Route path="/depenses/:id" element={<Depense />} />
           <Route path="/reservations" element={<Reservations />} />
           <Route path="/versements" element={<Versements />} />
+          <Route path="/imports" element={<Imports />} />
+          <Route path="/rapprochement" element={<Rapprochement />} />
           <Route path="/parametres" element={<Parametres utilisateur={session.username} onDeconnexion={deconnecter} />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

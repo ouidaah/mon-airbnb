@@ -198,6 +198,17 @@ def tableau_de_bord(db: Session, debut: str | None, fin: str | None, aujourd_hui
         indicateur("a_verifier", a_verifier, "nombre", "verifie"),
     ]
 
+    en_attente = [r for r in db.scalars(select(Reservation).where(
+        Reservation.property_id == bien.id, Reservation.status != "annulee", Reservation.airbnb_revenu.is_not(None),
+        Reservation.check_in < borne_fin, Reservation.check_out > premier)) if not r.movements]
+    if en_attente:
+        from app.services.rapprochement import PARITE
+        estime = sum((r.airbnb_revenu * PARITE.get(r.airbnb_devise, Decimal(0)) for r in en_attente), Decimal(0))
+        montant = f"{estime.quantize(Decimal(1), ROUND_HALF_UP):,}".replace(",", " ")
+        avertissements.append(
+            f"{len(en_attente)} séjour(s) réservé(s) sur Airbnb sans compte rendu : nuits comptées, revenu non compté "
+            f"(environ {montant} FCFA d'après Airbnb, en attente de déclaration).")
+
     incomplets = [f"{a}-{m:02d}" for (a, m), c in zip(liste, mois, strict=True) if c.couverture != "complet"]
     if incomplets:
         avertissements.append("Mois sans compte rendu complet (données insuffisantes ou partielles) : "

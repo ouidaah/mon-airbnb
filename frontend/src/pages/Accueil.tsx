@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 
 import { Badge, Etat, Fiabilite, Montant } from "../components/ui";
 import WidgetEcarts from "../components/WidgetEcarts";
+import { A_VERIFIER } from "./Rapprochement";
 import { formaterDate } from "../lib/format";
 import type { CompteRendu, Solde } from "../lib/types";
 import { useApi } from "../lib/useApi";
@@ -10,6 +11,9 @@ export default function Accueil() {
   const solde = useApi<Solde>("/api/conciergerie/solde");
   const comptes = useApi<CompteRendu[]>("/api/comptes-rendus");
   const sansPiece = useApi<{ nombre: number }>("/api/depenses?sans_justificatif=true");
+  const controle = useApi<{ imports: number; synthese: Record<string, { libelle: string; nombre: number }> }>(
+    "/api/rapprochement/airbnb");
+  const aVerifier = Object.entries(controle.donnees?.synthese ?? {}).filter(([cle]) => A_VERIFIER.includes(cle));
   const s = solde.donnees;
   const dernier = comptes.donnees?.at(-1);
   const avecEcarts = comptes.donnees?.filter((c) => c.ecarts.length > 0).length ?? 0;
@@ -55,6 +59,12 @@ export default function Accueil() {
             <p>Dernier : n°{dernier.number}, période close le {formaterDate(dernier.period_end)}</p>
           ) : <p className="discret">Aucun</p>}
           {avecEcarts > 0 && <Badge ton="alerte">{avecEcarts} avec écarts à vérifier</Badge>}
+        </Link>
+        <Link to="/rapprochement" className="carte lien-carte">
+          <h2>Contrôle Airbnb</h2>
+          {controle.donnees?.imports === 0 && <p className="discret">Aucun export Airbnb importé.</p>}
+          {controle.donnees && controle.donnees.imports > 0 && aVerifier.length === 0 && <Badge ton="ok">Tout concorde</Badge>}
+          {aVerifier.map(([cle, s]) => <Badge key={cle} ton="alerte">{s.nombre} · {s.libelle}</Badge>)}
         </Link>
         <Link to="/depenses?sans_justificatif=true" className="carte lien-carte">
           <h2>Justificatifs</h2>
