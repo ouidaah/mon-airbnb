@@ -1,8 +1,21 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 4 validé** (22/10/2026) — import du fichier réel en production encore à faire par le propriétaire. Sprint 5 proposé.
+Statut : **Sprint 5 livré** (22/10/2026), en attente de validation. Import du fichier Airbnb réel en production encore à faire par le propriétaire.
 
 En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/exploitation.md](docs/exploitation.md)
+
+## Bilan du Sprint 5 (22/10/2026)
+
+| # | Critère d'acceptation | Résultat |
+|---|---|---|
+| 1 | Aucune donnée contractuelle dans le code ; un avenant s'applique à partir de sa date | ✅ contrat paramétré (taux, base, investissement, délai, seuil, ménage) ; tests : taux 20 % avant, 15 % après la date d'effet ; délai de relance suivant le contrat ; refus de réécrire le passé |
+| 2 | Toutes les anomalies connues détectées | ✅ en production : 23 points (solde 3,2 M, retard du n°11, 4 erreurs de cumul, factures manquantes des n°1 à 10, mise en location, blocage du 10/12 au 10/01, 5 montants inhabituels du n°10). Les points Airbnb (U., 2 séjours de septembre) apparaîtront après l'import du fichier (vérifié en test et en local) |
+| 3 | Détection rejouable sans doublon ; réouverture si données modifiées | ✅ tests |
+| 4 | Aucune anomalie qualifiée de fraude | ✅ test (titres, messages et brouillon) ; intitulés neutres pour la conciergerie |
+| 5 | Rapport PDF conforme au tableau de bord, mention non fiscale | ✅ test (mêmes indicateurs) ; PDF vérifié visuellement |
+| 6 | Écrans iPhone | ✅ capture à 390 px |
+
+Nouvelles tâches planifiées : détection des anomalies (6 h 30), rapport mensuel au propriétaire (le 15 à 9 h). OCR reporté au Sprint 6 (D14). Tests : 131 backend + 14 frontend.
 
 ## Bilan du Sprint 4 (22/10/2026, validé)
 
