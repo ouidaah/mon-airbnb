@@ -5,6 +5,7 @@ import { Badge, Champ, Erreur } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate, NATURES } from "../lib/format";
 import type { Categorie, Fournisseur } from "../lib/types";
+import { definirEuros, useEuros } from "../lib/preferences";
 import { useApi } from "../lib/useApi";
 
 function Categories() {
@@ -183,6 +184,20 @@ function CalendrierAirbnb() {
   );
 }
 
+function Affichage() {
+  const euros = useEuros();
+  return (
+    <section className="carte">
+      <h2>Affichage</h2>
+      <label className="case">
+        <input type="checkbox" checked={euros} onChange={(e) => definirEuros(e.target.checked)} />{" "}
+        Afficher l'équivalent en euros à côté des montants
+      </label>
+      <p className="discret">Parité fixe : 1 € = 655,957 FCFA. Les calculs restent faits en FCFA. Réglage propre à cet appareil.</p>
+    </section>
+  );
+}
+
 export default function Parametres({ utilisateur, onDeconnexion }: { utilisateur: string; onDeconnexion: () => void }) {
   return (
     <>
@@ -200,6 +215,7 @@ export default function Parametres({ utilisateur, onDeconnexion }: { utilisateur
         <p><Link to="/sante">Santé de l'application</Link></p>
         <button className="secondaire" onClick={onDeconnexion}>Se déconnecter</button>
       </section>
+      <Affichage />
       <CalendrierAirbnb />
       <Categories />
       <Fournisseurs />

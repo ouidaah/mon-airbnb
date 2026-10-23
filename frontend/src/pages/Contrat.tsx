@@ -1,10 +1,10 @@
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Champ, Erreur, Etat } from "../components/ui";
+import { Champ, Erreur, Etat, Montant } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate } from "../lib/format";
-import { depuisCentimes, formaterMontant, versCentimes } from "../lib/montants";
+import { depuisCentimes, versCentimes } from "../lib/montants";
 import { useApi } from "../lib/useApi";
 
 type Version = {
@@ -98,9 +98,9 @@ export default function Contrat() {
                 <dt>Commission</dt><dd>{pourcent(actuelle.commission_rate)} % du {BASES[actuelle.commission_base]}</dd>
                 <dt>Délai du compte rendu</dt><dd>{actuelle.report_delay_days} jours après la fin de la période</dd>
                 <dt>Loyer déduit du bénéfice</dt><dd>{actuelle.rent_deducted ? <>oui — <Link to="/regularisation">voir la régularisation</Link></> : "non"}</dd>
-                <dt>Valeur de l'investissement</dt><dd>{formaterMontant(actuelle.investment_value)}</dd>
-                <dt>Seuil d'accord préalable</dt><dd>{actuelle.approval_threshold ? formaterMontant(actuelle.approval_threshold) : "non convenu"}</dd>
-                <dt>Tarif du ménage par séjour</dt><dd>{actuelle.cleaning_fee_per_stay ? formaterMontant(actuelle.cleaning_fee_per_stay) : "non convenu"}</dd>
+                <dt>Valeur de l'investissement</dt><dd><Montant valeur={actuelle.investment_value} /></dd>
+                <dt>Seuil d'accord préalable</dt><dd>{actuelle.approval_threshold ? <Montant valeur={actuelle.approval_threshold} /> : "non convenu"}</dd>
+                <dt>Tarif du ménage par séjour</dt><dd>{actuelle.cleaning_fee_per_stay ? <Montant valeur={actuelle.cleaning_fee_per_stay} /> : "non convenu"}</dd>
                 <dt>En vigueur depuis</dt><dd>{formaterDate(actuelle.effective_from)}</dd>
               </dl>
               {!ouvert && <button onClick={ouvrir}>Enregistrer un avenant</button>}

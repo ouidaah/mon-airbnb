@@ -37,6 +37,13 @@ def test_historique_mensuel_csv_egal_au_tableau_de_bord(connecte, db_vide):
         assert sum(_nombre(ligne[i]) for ligne in corps) == tableau[indicateur], colonne
     assert D(4679389) == tableau["revenu_net"]
     assert "," in corps[1][entete.index("Revenu net")]  # virgule décimale
+    # Contre-valeur en euros juste après chaque montant, au centime (parité fixe)
+    i = entete.index("Revenu net (€)")
+    assert entete[i - 1] == "Revenu net"
+    total_euros = sum(_nombre(ligne[i]) for ligne in corps)
+    assert abs(total_euros - D(4679389) / D("655.957")) <= D("0.005") * len(corps)
+    sans = _csv(connecte.get("/api/exports/mensuel/csv", params={"euros": "false"}))[0]
+    assert "Revenu net (€)" not in sans
 
 
 def test_depenses_xlsx_vrais_nombres_et_dates(connecte, db_vide):

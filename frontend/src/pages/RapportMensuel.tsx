@@ -58,7 +58,7 @@ export default function RapportMensuel() {
                 {r.indicateurs.map((i) => (
                   <li key={i.cle}>
                     <span>{i.libelle}</span>
-                    <span><strong>{valeur(i)}</strong> <Badge ton={i.fiabilite === "verifie" ? "ok" : i.fiabilite === "declare" ? "attention" : "neutre"}>{FIABILITE[i.fiabilite]}</Badge></span>
+                    <span><strong>{i.unite === "XOF" && i.valeur != null ? <Montant valeur={i.valeur} /> : valeur(i)}</strong> <Badge ton={i.fiabilite === "verifie" ? "ok" : i.fiabilite === "declare" ? "attention" : "neutre"}>{FIABILITE[i.fiabilite]}</Badge></span>
                   </li>
                 ))}
               </ul>

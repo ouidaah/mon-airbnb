@@ -45,3 +45,24 @@ export function appliquerTaux(centimes: bigint, taux: string): bigint {
   const pointsDeBase = BigInt(m[1]) * 10000n + BigInt((m[2] ?? "").padEnd(4, "0"));
   return ((centimes * pointsDeBase) / 10000n / 100n) * 100n;
 }
+
+// Équivalent en euros : parité fixe du franc CFA, 1 € = 655,957 FCFA. Affichage seulement (calculs en FCFA).
+const PARITE_MILLIEMES = 655957n; // 655,957 × 1000
+
+/** Centimes de FCFA → centimes d'euro, arrondi au plus proche (moitié vers l'extérieur). */
+export function versEuros(centimesXof: bigint): bigint {
+  const numerateur = (centimesXof < 0n ? -centimesXof : centimesXof) * 1000n;
+  const arrondi = (2n * numerateur + PARITE_MILLIEMES) / (2n * PARITE_MILLIEMES);
+  return centimesXof < 0n ? -arrondi : arrondi;
+}
+
+/** "3221158.00" → "≈ 4 911 €" (arrondi à l'euro) ; null si le montant est illisible. */
+export function equivalentEuros(valeur: string | null | undefined): string | null {
+  const c = valeur == null || valeur === "" ? null : versCentimes(valeur);
+  if (c === null) return null;
+  const centimes = versEuros(c);
+  const negatif = centimes < 0n;
+  const euros = ((negatif ? -centimes : centimes) + 50n) / 100n;
+  const texte = euros.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ESPACE_FINE);
+  return `≈ ${negatif && euros !== 0n ? "−" : ""}${texte} €`;
+}

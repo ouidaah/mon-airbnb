@@ -90,6 +90,9 @@ a { color: var(--accent); }
 
 .chiffre-cle { font-size: 2rem; font-weight: 700; margin: 0.25rem 0 0.75rem; }
 .montant { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.equivalent { color: var(--discret); font-size: 0.85em; font-weight: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tuile-valeur .equivalent, .chiffre-cle .equivalent { display: block; font-size: 0.5em; margin-top: 0.15rem; }
+.details dd .equivalent { display: block; font-size: 0.8em; }
 .details { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 1rem; margin: 0 0 0.75rem; }
 .details dt { color: var(--discret); }
 .details dd { margin: 0; text-align: right; }

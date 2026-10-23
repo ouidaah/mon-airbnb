@@ -17,6 +17,8 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models import Anomaly, ConciergeStatement, Expense, Payout
 from app.services import comptes_rendus
+from app.services.euros import MENTION as MENTION_EUROS
+from app.services.euros import texte_euros
 from app.services.relances import _envoyer_smtp
 from app.services.tableau import tableau_de_bord
 
@@ -70,9 +72,10 @@ def _texte(valeur: str) -> str:
 
 
 def _fcfa(valeur: str | None) -> str:
+    """« 3 221 158 FCFA (4 911 €) » : montant en FCFA suivi de son équivalent en euros."""
     if valeur is None:
         return "-"
-    return f"{Decimal(valeur):,.0f}".replace(",", " ") + " FCFA"
+    return f"{Decimal(valeur):,.0f}".replace(",", " ") + f" FCFA ({texte_euros(valeur)})"
 
 
 def _valeur(i: dict) -> str:
@@ -102,7 +105,7 @@ def pdf(r: dict) -> bytes:
                 p("Indicateurs du mois", "Heading2")]
     lignes = [["Indicateur", "Valeur", "Fiabilité"]] + [
         [p(i["libelle"]), _texte(_valeur(i)), FIABILITE[i["fiabilite"]]] for i in r["indicateurs"]]
-    elements += [Table(lignes, colWidths=[85 * mm, 50 * mm, 35 * mm], style=style_table), Spacer(1, 4 * mm)]
+    elements += [Table(lignes, colWidths=[75 * mm, 65 * mm, 30 * mm], style=style_table), Spacer(1, 4 * mm)]
     if r["categories"]:
         elements += [p("Dépenses par catégorie (commission comprise)", "Heading2"),
                      Table([["Catégorie", "Montant"]] + [[p(c["nom"]), _fcfa(c["montant"])] for c in r["categories"]],
@@ -120,6 +123,7 @@ def pdf(r: dict) -> bytes:
                      for d in r["depenses_a_verifier"]]
     for a in r["avertissements"]:
         elements.append(p(f"Note : {a}", "Italic"))
+    elements.append(p(MENTION_EUROS, "Italic"))
     doc.build(elements)
     return tampon.getvalue()
 

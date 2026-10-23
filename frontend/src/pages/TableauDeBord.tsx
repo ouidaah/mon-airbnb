@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { BarresHorizontales, BarresMensuelles, type PointMensuel } from "../components/Graphiques";
-import { Badge, Etat } from "../components/ui";
+import { Badge, Etat, Montant } from "../components/ui";
 import { formaterDate } from "../lib/format";
 import { formaterMontant, versCentimes } from "../lib/montants";
 import { useApi } from "../lib/useApi";
@@ -59,7 +59,7 @@ function Tuile({ i }: { i: Indicateur }) {
   return (
     <div className="tuile">
       <span className="tuile-libelle">{i.libelle}</span>
-      <strong className="tuile-valeur">{formater(i)}</strong>
+      <strong className="tuile-valeur">{i.unite === "XOF" && i.valeur != null ? <Montant valeur={i.valeur} /> : formater(i)}</strong>
       <Badge ton={f.ton}>{f.texte}</Badge>
       <details>
         <summary>Définition</summary>
@@ -76,13 +76,13 @@ function Investissement({ i }: { i: NonNullable<Tableau["investissement"]> }) {
       <h2>Votre investissement</h2>
       <dl className="details details-empilees">
         <dt>Mise de départ (avant le {formaterDate(i.avant_le)})</dt>
-        <dd><strong>{formaterMontant(i.mise_de_depart)}</strong></dd>
+        <dd><strong><Montant valeur={i.mise_de_depart} /></strong></dd>
         <dt>dont caution (récupérable en fin de bail)</dt>
-        <dd>{formaterMontant(i.dont_caution)}</dd>
+        <dd><Montant valeur={i.dont_caution} /></dd>
         <dt>Récupéré selon les comptes rendus</dt>
-        <dd>{formaterMontant(i.parts_annoncees)} · {pct(i.pct_annonce)} <Badge ton="attention">Déclaré</Badge></dd>
+        <dd><Montant valeur={i.parts_annoncees} /> · {pct(i.pct_annonce)} <Badge ton="attention">Déclaré</Badge></dd>
         <dt>Réellement récupéré (versements reçus)</dt>
-        <dd><strong>{formaterMontant(i.versements_recus)} · {pct(i.pct_recu)}</strong> <Badge ton="ok">Vérifié</Badge></dd>
+        <dd><strong><Montant valeur={i.versements_recus} /> · {pct(i.pct_recu)}</strong> <Badge ton="ok">Vérifié</Badge></dd>
       </dl>
       <details><summary>Définition</summary><p className="discret">{i.definition}</p></details>
     </section>

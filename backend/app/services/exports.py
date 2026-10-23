@@ -28,9 +28,10 @@ from app.models import (
     Supplier,
 )
 from app.services import anomalies, comptes_rendus, internet
+from app.services.euros import en_euros
 from app.services.tableau import tableau_de_bord
 
-MONTANT, ENTIER, DATE, TEXTE, POURCENT = "montant", "entier", "date", "texte", "pourcent"
+MONTANT, EUROS, ENTIER, DATE, TEXTE, POURCENT = "montant", "euros", "entier", "date", "texte", "pourcent"
 
 
 @dataclass(frozen=True)
@@ -132,6 +133,38 @@ def internet_jeu(db: Session) -> Jeu:
                                           Colonne("Payé en ligne")], lignes)
 
 
+def avec_euros(jeu: Jeu) -> Jeu:
+    """Ajoute après chaque colonne de montant sa contre-valeur en euros (parité fixe, au centime).
+
+    Si le jeu a une colonne « Devise », une ligne déjà en euros est recopiée telle quelle et une autre devise reste
+    vide ; sinon les montants sont en FCFA.
+    """
+    titres = [c.titre for c in jeu.colonnes]
+    i_devise = titres.index("Devise") if "Devise" in titres else None
+    colonnes, positions = [], []
+    for i, c in enumerate(jeu.colonnes):
+        colonnes.append(c)
+        if c.genre == MONTANT:
+            colonnes.append(Colonne(f"{c.titre} (€)", EUROS))
+            positions.append(i)
+
+    def euros(valeur, devise):
+        if valeur is None or devise not in ("XOF", "EUR"):
+            return None
+        return Decimal(valeur) if devise == "EUR" else en_euros(valeur)
+
+    lignes = []
+    for ligne in jeu.lignes:
+        devise = ligne[i_devise] if i_devise is not None else "XOF"
+        nouvelle = []
+        for i, valeur in enumerate(ligne):
+            nouvelle.append(valeur)
+            if i in positions:
+                nouvelle.append(euros(valeur, devise))
+        lignes.append(nouvelle)
+    return Jeu(jeu.titre, colonnes, lignes)
+
+
 JEUX: dict[str, Callable[[Session], Jeu]] = {
     "depenses": depenses, "sejours": sejours, "comptes-rendus": comptes_rendus_jeu, "mensuel": mensuel,
     "points": points, "internet": internet_jeu,
@@ -143,7 +176,7 @@ def _texte_csv(valeur, genre: str) -> str:
         return ""
     if genre == DATE:
         return f"{_jour(valeur):%d/%m/%Y}"
-    if genre in (MONTANT, POURCENT):
+    if genre in (MONTANT, EUROS, POURCENT):
         return format(Decimal(valeur).normalize() if genre == POURCENT else Decimal(valeur).quantize(Decimal("0.01")),
                       "f").replace(".", ",")
     return str(valeur)
@@ -165,7 +198,7 @@ def en_xlsx(jeu: Jeu) -> bytes:
     feuille.append([c.titre for c in jeu.colonnes])
     for cellule in feuille[1]:
         cellule.font = Font(bold=True)
-    formats = {MONTANT: "#,##0", ENTIER: "0", DATE: "DD/MM/YYYY", POURCENT: "0.0"}
+    formats = {MONTANT: "#,##0", EUROS: "#,##0.00", ENTIER: "0", DATE: "DD/MM/YYYY", POURCENT: "0.0"}
     for ligne in jeu.lignes:
         feuille.append([_jour(v) if c.genre == DATE else v for v, c in zip(ligne, jeu.colonnes, strict=True)])
     for i, colonne in enumerate(jeu.colonnes, start=1):

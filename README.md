@@ -13,7 +13,9 @@ Statut : **Sprint 6 livré** (23/10/2026), recette faite ([docs/12-recette.md](d
 | 6e — Parcours iPhone (Playwright, WebKit) | ✅ 5 parcours en CI : connexion, tableau, dépense + facture, import Airbnb sans doublon, PDF et Excel, 8 écrans sans débordement |
 | 6f — Recette des 11 critères | ✅ [docs/12-recette.md](docs/12-recette.md) : 11 critères prouvés (réserves de données : factures non transmises par la conciergerie ; tarif de ménage absent du contrat). Défaut trouvé et corrigé : journalisation de la synchronisation du calendrier |
 
-Tests : 168 backend + 16 frontend + 5 de bout en bout. OCR reporté à un sprint ultérieur (D19).
+**Complément du 23/10/2026 — équivalent en euros** : à côté de chaque montant en FCFA (écrans, rapport PDF, colonne « (€) » des exports), à la parité fixe 1 € = 655,957 FCFA ; affichage seulement, calculs en FCFA ; option « Afficher l'équivalent en euros » dans Plus.
+
+Tests : 170 backend + 19 frontend + 5 de bout en bout. OCR reporté à un sprint ultérieur (D19).
 
 En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/exploitation.md](docs/exploitation.md)
 

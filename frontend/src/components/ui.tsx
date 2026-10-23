@@ -1,9 +1,18 @@
 import type { ReactNode } from "react";
 
-import { formaterMontant } from "../lib/montants";
+import { equivalentEuros, formaterMontant } from "../lib/montants";
+import { useEuros } from "../lib/preferences";
 
+/** Montant en FCFA, suivi de son équivalent en euros (parité fixe) sauf si l'option est désactivée. */
 export function Montant({ valeur, devise = "XOF" }: { valeur: string | null | undefined; devise?: string }) {
-  return <span className="montant">{formaterMontant(valeur, devise)}</span>;
+  const euros = useEuros();
+  const equivalent = euros && devise === "XOF" ? equivalentEuros(valeur) : null;
+  return (
+    <>
+      <span className="montant">{formaterMontant(valeur, devise)}</span>
+      {equivalent && <span className="equivalent"> {equivalent}</span>}
+    </>
+  );
 }
 
 export function Erreur({ message }: { message: string | null }) {

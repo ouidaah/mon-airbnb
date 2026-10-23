@@ -1,4 +1,4 @@
-import { appliquerTaux, depuisCentimes, formaterMontant, somme, versCentimes } from "./montants";
+import { appliquerTaux, depuisCentimes, equivalentEuros, formaterMontant, somme, versCentimes, versEuros } from "./montants";
 
 test("lecture des saisies", () => {
   expect(versCentimes("125 000")).toBe(12500000n);
@@ -23,4 +23,14 @@ test("affichage en FCFA et en euros", () => {
 test("commission : 20 % arrondis à l'unité inférieure, comme la conciergerie", () => {
   expect(appliquerTaux(versCentimes("422458")!, "0.20")).toBe(versCentimes("84491")); // 84 491,6 → 84 491
   expect(appliquerTaux(versCentimes("-5000")!, "0.20")).toBe(0n); // pas de commission sans bénéfice
+});
+
+test("équivalent en euros à la parité fixe", () => {
+  expect(versEuros(65595700n)).toBe(100000n); // 655 957 FCFA = 1 000,00 €
+  expect(versEuros(322115800n)).toBe(491062n); // 3 221 158 FCFA = 4 910,62 €
+  expect(versEuros(-79984100n)).toBe(-121935n);
+  expect(equivalentEuros("3221158.00")).toBe("≈ 4 911 €");
+  expect(equivalentEuros("-3997500")).toBe("≈ −6 094 €");
+  expect(equivalentEuros("100")).toBe("≈ 0 €");
+  expect(equivalentEuros(null)).toBeNull();
 });
