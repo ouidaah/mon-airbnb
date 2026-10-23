@@ -1,6 +1,19 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 5 validé** (23/10/2026). Sprint 6 proposé, en attente de validation (D17 à D20).
+Statut : **Sprint 6 déployé** (23/10/2026) ; recette finale (6f) en cours.
+
+## Sprint 6 — état au 23/10/2026
+
+| Lot | Résultat |
+|---|---|
+| 6a — Relevé Isocel (Gmail, lecture seule) | ✅ en production : 13 rechargements relevés (39 messages lus), 135 000 déclarés pour 150 000 rechargés, aucun point ; message non lu resté non lu (lecture seule vérifiée). Cron 6 h 15 |
+| 6b — Exports CSV / XLSX | ✅ 6 exports ; totaux égaux au tableau de bord (test) |
+| 6c — Journal des tâches, santé, notifications | ✅ page Santé ; échecs, retards et nouveaux points importants notifiés au propriétaire seul ; la sauvegarde se signale (à partir de la nuit du 24/10) |
+| 6d — Durcissement | ✅ pip-audit : aucune faille ; npm (livré) : aucune haute (2 modérées React Router, non applicables : pas de lien construit à partir d'une saisie, pas de rendu serveur) ; outils de test : alertes non livrées, suivies. En-têtes de sécurité vérifiés en production. Audit des dépendances en CI |
+| 6e — Parcours iPhone (Playwright, WebKit) | ✅ 5 parcours en CI : connexion, tableau, dépense + facture, import Airbnb sans doublon, PDF et Excel, 8 écrans sans débordement |
+| 6f — Recette des 11 critères | ⏳ |
+
+Tests : 167 backend + 16 frontend + 5 de bout en bout. OCR reporté à un sprint ultérieur (D19).
 
 En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/exploitation.md](docs/exploitation.md)
 
