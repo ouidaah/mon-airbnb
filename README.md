@@ -1,6 +1,6 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 6 déployé** (23/10/2026) ; recette finale (6f) en cours.
+Statut : **Sprint 6 livré** (23/10/2026), recette faite ([docs/12-recette.md](docs/12-recette.md)), en attente de validation.
 
 ## Sprint 6 — état au 23/10/2026
 
@@ -11,9 +11,9 @@ Statut : **Sprint 6 déployé** (23/10/2026) ; recette finale (6f) en cours.
 | 6c — Journal des tâches, santé, notifications | ✅ page Santé ; échecs, retards et nouveaux points importants notifiés au propriétaire seul ; la sauvegarde se signale (à partir de la nuit du 24/10) |
 | 6d — Durcissement | ✅ pip-audit : aucune faille ; npm (livré) : aucune haute (2 modérées React Router, non applicables : pas de lien construit à partir d'une saisie, pas de rendu serveur) ; outils de test : alertes non livrées, suivies. En-têtes de sécurité vérifiés en production. Audit des dépendances en CI |
 | 6e — Parcours iPhone (Playwright, WebKit) | ✅ 5 parcours en CI : connexion, tableau, dépense + facture, import Airbnb sans doublon, PDF et Excel, 8 écrans sans débordement |
-| 6f — Recette des 11 critères | ⏳ |
+| 6f — Recette des 11 critères | ✅ [docs/12-recette.md](docs/12-recette.md) : 11 critères prouvés (réserves de données : factures non transmises par la conciergerie ; tarif de ménage absent du contrat). Défaut trouvé et corrigé : journalisation de la synchronisation du calendrier |
 
-Tests : 167 backend + 16 frontend + 5 de bout en bout. OCR reporté à un sprint ultérieur (D19).
+Tests : 168 backend + 16 frontend + 5 de bout en bout. OCR reporté à un sprint ultérieur (D19).
 
 En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/exploitation.md](docs/exploitation.md)
 
