@@ -1,5 +1,7 @@
 """Comptes rendus de la conciergerie, solde dû et versements reçus."""
 
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -35,7 +37,15 @@ def creer(donnees: CompteRenduIn, ctx: Contexte = Depends(contexte)):
 
 @router.get("/conciergerie/solde", response_model=SoldeOut)
 def solde(ctx: Contexte = Depends(contexte)):
-    return comptes_rendus.solde(ctx.db)
+    from app.services.regularisation import regularisation  # import local : dépendance circulaire
+
+    resultat = comptes_rendus.solde(ctx.db)
+    regul = regularisation(ctx.db)
+    if regul["applicable"]:
+        ecart = Decimal(regul["totaux"]["ecart"])
+        resultat.regularisation_commission = ecart
+        resultat.solde_du_regularise = resultat.solde_du_declare + ecart
+    return resultat
 
 
 @router.get("/versements", response_model=list[VersementOut])

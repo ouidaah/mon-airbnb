@@ -378,6 +378,7 @@ class ContractTerms(Base):
     approval_threshold: Mapped[Decimal | None] = mapped_column(Montant)
     cleaning_fee_per_stay: Mapped[Decimal | None] = mapped_column(Montant)
     tolerance_amount: Mapped[Decimal] = mapped_column(Montant, server_default="1")
+    rent_deducted: Mapped[bool] = mapped_column(server_default="false")  # loyer déduit du bénéfice (base commission)
     currency: Mapped[str] = mapped_column(ForeignKey("currency.code"), server_default="XOF")
     change_reason: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

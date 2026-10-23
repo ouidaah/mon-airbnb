@@ -37,6 +37,14 @@ export default function Accueil() {
               <dd><Montant valeur={s.parts_declarees} /></dd>
               <dt>Versements reçus</dt>
               <dd><Montant valeur={s.versements_recus} /></dd>
+              {s.regularisation_commission && (
+                <>
+                  <dt>Commission à régulariser (loyer déduit)</dt>
+                  <dd>+ <Montant valeur={s.regularisation_commission} /></dd>
+                  <dt><strong>Solde dû après régularisation</strong></dt>
+                  <dd><strong><Montant valeur={s.solde_du_regularise} /></strong></dd>
+                </>
+              )}
               {s.plus_ancienne_part_non_versee && (
                 <>
                   <dt>Part non versée la plus ancienne</dt>
@@ -47,6 +55,7 @@ export default function Accueil() {
             <p className="discret">
               Calculé à partir des parts annoncées dans chaque compte rendu, moins les versements enregistrés.{" "}
               <Link to="/versements">Enregistrer un versement reçu</Link>
+              {s.regularisation_commission && <> · <Link to="/regularisation">Détail de la régularisation</Link></>}
             </p>
           </section>
         )}

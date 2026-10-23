@@ -15,6 +15,7 @@ from app.models import Anomaly
 from app.schemas import Montant, Taux
 from app.services import anomalies, contrat, points, rapports
 from app.services.audit import instantane, journaliser
+from app.services.regularisation import regularisation
 
 router = APIRouter(prefix="/api", tags=["contrôle"])
 FORMAT_MOIS = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
@@ -116,6 +117,7 @@ class Conditions(BaseModel):
     approval_threshold: Montant | None = None
     cleaning_fee_per_stay: Montant | None = None
     tolerance_amount: Montant = Decimal(1)
+    rent_deducted: bool = True
     change_reason: Annotated[str, Field(min_length=3, max_length=1000)]
 
 
@@ -124,6 +126,11 @@ def nouvelle_version(donnees: Conditions, ctx: Contexte = Depends(contexte)):
     version = contrat.nouvelle_version(ctx.db, donnees.model_dump(), **ctx.journal())
     ctx.db.commit()
     return _conditions(version)
+
+
+@router.get("/conciergerie/regularisation")
+def lire_regularisation(ctx: Contexte = Depends(contexte)):
+    return regularisation(ctx.db)
 
 
 # --- Rapport mensuel ---

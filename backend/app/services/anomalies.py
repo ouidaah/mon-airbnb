@@ -36,6 +36,7 @@ REGLES = {
     "retard": "Compte rendu en retard",
     "solde": "Sommes non versées",
     "seuil": "Dépense au-delà du seuil d'accord",
+    "commission_loyer": "Commission (loyer non déduit)",
 }
 
 
@@ -250,11 +251,30 @@ def _seuil(db: Session, depenses: list[Expense]) -> list[Candidat]:
     return resultat
 
 
+def _commission_loyer(db: Session) -> list[Candidat]:
+    from app.services.regularisation import regularisation
+
+    r = regularisation(db)
+    ecart = Decimal(r["totaux"]["ecart"]) if r["applicable"] else Decimal(0)
+    if ecart <= 1:
+        return []
+    detail = "; ".join(f"n°{ligne['numero']} : {_fcfa(ligne['commission_prise'])} pris, "
+                       f"{_fcfa(ligne['commission_recalculee'])} après loyer" for ligne in r["lignes"]
+                       if Decimal(ligne["ecart"]) > 0)
+    return [Candidat(
+        "commission_loyer", "commission_loyer", "important", "Commission calculée sans déduire le loyer",
+        f"Le loyer et les charges locatives ({_fcfa(r['totaux']['loyer'])} sur les périodes des comptes rendus) sont "
+        f"des charges de l'appartement (article 5 du contrat) ; déduits du bénéfice, la commission passe de "
+        f"{_fcfa(r['totaux']['commission_prise'])} à {_fcfa(r['totaux']['commission_recalculee'])}, soit "
+        f"{_fcfa(ecart)} à régulariser. Détail : {detail}.",
+        {"totaux": r["totaux"], "methode": r["methode"]}, ecart)]
+
+
 def candidats(db: Session, aujourd_hui: date) -> list[Candidat]:
     depenses = _depenses(db)
     return (_ecarts_comptes_rendus(db) + _controle_airbnb(db) + _calendrier(db)
             + _justificatifs(db, aujourd_hui, depenses) + _doublons(depenses) + _inhabituelles(db, depenses)
-            + _retard_et_solde(db, aujourd_hui) + _seuil(db, depenses))
+            + _retard_et_solde(db, aujourd_hui) + _seuil(db, depenses) + _commission_loyer(db))
 
 
 def detecter(db: Session, aujourd_hui: date | None = None) -> dict:

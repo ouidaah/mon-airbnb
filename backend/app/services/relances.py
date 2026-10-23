@@ -84,7 +84,8 @@ def _envoyer_smtp(message: EmailMessage) -> None:
 def executer(db: Session, aujourd_hui: date | None = None, essai: bool = False, envoyeur=None) -> str:
     """Vérifie et, si besoin, envoie la relance. En mode essai, rien n'est envoyé ni enregistré."""
     settings = get_settings()
-    relance = relance_due(db, aujourd_hui or date.today())
+    jour = aujourd_hui or date.today()
+    relance = relance_due(db, jour)
     if relance is None:
         return "Aucune relance à envoyer aujourd'hui."
     message = EmailMessage()
@@ -107,7 +108,9 @@ def executer(db: Session, aujourd_hui: date | None = None, essai: bool = False, 
         statut, detail = "envoye", None
     except Exception as erreur:  # noqa: BLE001 - toute erreur d'envoi est journalisée, sans le mot de passe
         statut, detail = "erreur", f"{type(erreur).__name__} : {str(erreur)[:300]}"
-    trace = EmailReminder(period_start=relance.periode_debut, due_on=relance.echeance,
+    # Date d'envoi = jour de référence du calcul : l'intervalle entre relances reste cohérent
+    envoye_le = datetime.now(UTC) if aujourd_hui is None else datetime(jour.year, jour.month, jour.day, 12, tzinfo=UTC)
+    trace = EmailReminder(sent_at=envoye_le, period_start=relance.periode_debut, due_on=relance.echeance,
                           recipient=settings.relance_destinataire, copy_to=settings.relance_copie,
                           subject=relance.sujet, status=statut, message=detail)
     db.add(trace)

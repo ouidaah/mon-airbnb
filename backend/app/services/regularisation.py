@@ -1,0 +1,81 @@
+"""Régularisation de la commission : bénéfice des comptes rendus diminué du loyer et des charges locatives.
+
+Pour chaque compte rendu, la part de loyer et de charges locatives qui correspond aux jours de sa période (prorata
+journalier de chaque quittance) est déduite du bénéfice déclaré ; la commission est recalculée au taux du contrat,
+arrondie à l'unité inférieure comme le fait la conciergerie, et nulle si le bénéfice devient négatif. Le report des
+déficits n'étant pas prévu au contrat, il n'est pas appliqué : la variante avec report est seulement affichée.
+"""
+
+from datetime import date, timedelta
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.domain.calculs import controler_compte_rendu
+from app.models import ConciergeStatement, Expense, ExpenseCategory
+from app.services.contrat import conditions_applicables
+
+CLES_LOYER = ("loyer", "charges_locatives")
+
+
+def _loyers(db: Session) -> list[Expense]:
+    categories = {c.id for c in db.scalars(select(ExpenseCategory).where(ExpenseCategory.system_key.in_(CLES_LOYER)))}
+    return list(db.scalars(select(Expense).where(Expense.status != "annule", Expense.currency == "XOF",
+                                                 Expense.category_id.in_(categories))))
+
+
+def _part(e: Expense, debut: date, fin: date) -> Decimal:
+    """Part d'une quittance tombant dans [debut, fin[ (prorata des jours de sa période couverte)."""
+    d0, d1 = e.service_period_start or e.expense_date, e.service_period_end or e.expense_date
+    jours = (d1 - d0).days + 1
+    a, b = max(debut, d0), min(fin - timedelta(days=1), d1)
+    return e.amount_total * ((b - a).days + 1) / jours if b >= a else Decimal(0)
+
+
+def regularisation(db: Session) -> dict:
+    loyers = _loyers(db)
+    lignes, report = [], Decimal(0)
+    totaux = {k: Decimal(0) for k in ("benefice", "loyer", "apres_loyer", "commission_prise", "commission_recalculee",
+                                      "ecart", "commission_avec_report")}
+    for s in db.scalars(select(ConciergeStatement).order_by(ConciergeStatement.number)):
+        conditions = conditions_applicables(db, s.period_start)
+        if conditions is None or not conditions.rent_deducted:
+            continue
+        benefice = s.declared_profit
+        if benefice is None:  # sinon, bénéfice recalculé à partir des lignes du compte rendu
+            benefice = controler_compte_rendu(
+                [ligne.amount_as_written for ligne in s.lines if ligne.kind == "sejour"],
+                [ligne.amount_as_written or Decimal(0) for ligne in s.lines if ligne.kind == "charge"],
+                s.commission_rate).benefice
+        prise = s.declared_commission if s.declared_commission is not None else \
+            (max(benefice, Decimal(0)) * s.commission_rate).quantize(Decimal(1), ROUND_FLOOR)
+        loyer = sum((_part(e, s.period_start, s.period_end) for e in loyers), Decimal(0)).quantize(
+            Decimal(1), ROUND_HALF_UP)
+        apres = benefice - loyer
+        recalculee = (max(apres, Decimal(0)) * s.commission_rate).quantize(Decimal(1), ROUND_FLOOR)
+        base_report = apres + report
+        avec_report = (max(base_report, Decimal(0)) * s.commission_rate).quantize(Decimal(1), ROUND_FLOOR)
+        report = min(base_report, Decimal(0))
+        ligne = {"numero": s.number, "statement_id": s.id, "periode_debut": s.period_start.isoformat(),
+                 "periode_fin": s.period_end.isoformat(), "taux": str(s.commission_rate), "benefice": benefice,
+                 "loyer": loyer, "apres_loyer": apres, "commission_prise": prise,
+                 "commission_recalculee": recalculee, "ecart": prise - recalculee,
+                 "commission_avec_report": avec_report}
+        for cle in totaux:
+            totaux[cle] += ligne[cle]
+        lignes.append(ligne)
+    periodes = [(date.fromisoformat(ligne["periode_debut"]), date.fromisoformat(ligne["periode_fin"]))
+                for ligne in lignes]
+    hors = sum((e.amount_total - sum((_part(e, d, f) for d, f in periodes), Decimal(0)) for e in loyers), Decimal(0))
+    en_texte = lambda valeurs: {k: str(v) if isinstance(v, Decimal) else v for k, v in valeurs.items()}  # noqa: E731
+    return {
+        "applicable": bool(lignes),
+        "lignes": [en_texte(ligne) for ligne in lignes],
+        "totaux": en_texte({**totaux,
+                            "ecart_avec_report": totaux["commission_prise"] - totaux["commission_avec_report"]}),
+        "loyer_hors_periodes": str(hors.quantize(Decimal(1), ROUND_HALF_UP)),
+        "methode": "Loyer et charges locatives déduits du bénéfice de chaque compte rendu au prorata des jours de sa "
+                   "période ; commission au taux du contrat, nulle si le bénéfice devient négatif ; sans report des "
+                   "déficits (non prévu au contrat).",
+    }

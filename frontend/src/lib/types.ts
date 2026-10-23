@@ -65,6 +65,8 @@ export type Solde = {
   nombre_comptes_rendus: number;
   dernier_compte_rendu_fin: string | null;
   plus_ancienne_part_non_versee: string | null;
+  regularisation_commission: string | null;
+  solde_du_regularise: string | null;
 };
 
 export type Versement = {

@@ -14,6 +14,7 @@ import Anomalies from "./pages/Anomalies";
 import Contrat from "./pages/Contrat";
 import Imports from "./pages/Imports";
 import RapportMensuel from "./pages/RapportMensuel";
+import Regularisation from "./pages/Regularisation";
 import Rapprochement from "./pages/Rapprochement";
 import Reservations from "./pages/Reservations";
 import TableauDeBord from "./pages/TableauDeBord";
@@ -75,6 +76,7 @@ export default function App() {
           <Route path="/anomalies" element={<Anomalies />} />
           <Route path="/contrat" element={<Contrat />} />
           <Route path="/rapport" element={<RapportMensuel />} />
+          <Route path="/regularisation" element={<Regularisation />} />
           <Route path="/parametres" element={<Parametres utilisateur={session.username} onDeconnexion={deconnecter} />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

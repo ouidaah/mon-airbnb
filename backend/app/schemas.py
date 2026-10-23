@@ -178,6 +178,8 @@ class SoldeOut(BaseModel):
     nombre_comptes_rendus: int
     dernier_compte_rendu_fin: date | None
     plus_ancienne_part_non_versee: date | None
+    regularisation_commission: Decimal | None = None  # commission prise en trop si le loyer est déduit du bénéfice
+    solde_du_regularise: Decimal | None = None
 
 
 # --- Versements ---
