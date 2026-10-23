@@ -176,6 +176,9 @@ def mois(db: Session, annee: int, numero: int) -> dict:
     premier = date(annee, numero, 1)
     lendemain = date(annee + (numero == 12), numero % 12 + 1, 1)
     synthese = ecarts(db)
+    from app.services.presence import observations
+
+    presence = observations(db)
     jours = []
     jour = premier
     while jour < lendemain:
@@ -192,6 +195,7 @@ def mois(db: Session, annee: int, numero: int) -> dict:
             "airbnb": airbnb and {"kind": airbnb.kind, "code": airbnb.confirmation_code},
             "blocage": blocage and {"id": blocage.id, "reason": blocage.reason},
             "ecarts": types_ecart,
+            "presence": presence.get(jour),  # True détecté, False observé sans détection, None non couvert
         })
         jour += timedelta(days=1)
     return {"mois": f"{annee}-{numero:02d}", "jours": jours, "fenetre": synthese["fenetre"],

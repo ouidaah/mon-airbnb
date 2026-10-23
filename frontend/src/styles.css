@@ -200,3 +200,15 @@ svg path:hover { fill-opacity: 0.8; }
 .marque-ecart { display: inline-flex; align-items: center; justify-content: center; width: 1rem; height: 1rem; border-radius: 50%;
   background: var(--alerte); color: #fff; font-weight: 700; font-size: 0.7rem; }
 .jour .marque-ecart { position: absolute; top: 0.15rem; right: 0.15rem; }
+/* Présence (caméra) : un point, comme sur le calendrier Tapo ; non couvert = hachuré, jamais confondu avec « absent » */
+.point-presence { display: inline-block; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--texte); }
+.jour .point-presence { position: absolute; left: 50%; bottom: 0.7rem; transform: translateX(-50%); }
+.jour.occupe .point-presence { background: #fff; }
+.jour-presence.non_couvert, .jour-presence:disabled { color: var(--discret);
+  background: repeating-linear-gradient(135deg, var(--bordure) 0 2px, transparent 2px 6px), var(--surface); }
+.jour-presence.detecte { border-color: var(--texte); }
+.case-non-couvert { display: inline-block; width: 0.9rem; height: 0.9rem; border-radius: 3px; border: 1px solid var(--bordure);
+  background: repeating-linear-gradient(135deg, var(--bordure) 0 2px, transparent 2px 6px); }
+.capture-et-saisie { display: grid; gap: 1rem; }
+.capture-image { width: 100%; max-height: 45vh; object-fit: contain; border: 1px solid var(--bordure); border-radius: 6px; }
+@media (min-width: 720px) { .capture-et-saisie { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } .capture-image { max-height: 75vh; } }

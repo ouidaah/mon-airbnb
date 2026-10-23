@@ -17,7 +17,7 @@ SIGNATURES = {
     b"\x89PNG\r\n\x1a\n": ("image/png", ".png"),
 }
 EXTENSIONS = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
-TYPES = {"facture", "recu", "releve", "contrat", "rapport_conciergerie", "autre"}
+TYPES = {"facture", "recu", "releve", "contrat", "rapport_conciergerie", "capture_presence", "autre"}
 
 
 class JustificatifRefuse(ValueError):

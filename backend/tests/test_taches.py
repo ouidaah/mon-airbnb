@@ -110,4 +110,4 @@ def test_page_sante(connecte, db_vide):
         db.commit()
     etats = {t["cle"]: t["etat"] for t in connecte.get("/api/sante").json()["taches"]}
     assert etats == {"sauvegarde": "ok", "calendrier": "en_retard", "internet": "erreur", "anomalies": "jamais",
-                     "relance": "jamais", "rapport": "jamais"}
+                     "relance": "jamais", "rapport": "jamais", "rappel_presence": "jamais"}

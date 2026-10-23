@@ -92,3 +92,20 @@ test("écrans de contrôle lisibles sur iPhone", async ({ page }) => {
     await tientDansLaLargeur(page);
   }
 });
+
+test("présence : dépôt d'une capture, jours cochés, période affichée", async ({ page }) => {
+  await page.goto("/presence");
+  await page.getByLabel("Mois").fill("2026-10");
+  await page.getByLabel("Capture faite le").fill("2026-10-23");
+  await page.locator('input[type="file"]').setInputFiles({ name: "tapo-octobre.png", mimeType: "image/png", buffer: PNG });
+  const saisie = page.getByRole("region", { name: "Saisie de la capture" });
+  await expect(saisie.getByRole("button", { name: "Valider" })).toBeVisible();
+  await tientDansLaLargeur(page);
+  for (const jour of ["17", "18", "19", "20", "21"]) await saisie.getByRole("button", { name: `${jour}/10/2026`, exact: true }).click();
+  await saisie.getByRole("button", { name: "Valider" }).click();
+  const periodes = page.getByRole("region", { name: "Périodes de présence" });
+  await expect(periodes).toContainText("17/10/2026 → 21/10/2026 · 5 jour(s)");
+  await expect(periodes).toContainText("sans séjour déclaré");
+  await expect(page.getByLabel("10/10/2026 : aucune détection")).toBeVisible();
+  await tientDansLaLargeur(page);
+});

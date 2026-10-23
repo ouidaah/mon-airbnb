@@ -24,6 +24,7 @@ INTITULES = {
     "seuil": "Dépense engagée au-delà du seuil d'accord préalable",
     "commission_loyer": "Commission : déduction du loyer",
     "internet": "Dépenses internet à préciser",
+    "presence": "Occupation de l'appartement à préciser",
 }
 
 

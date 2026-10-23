@@ -38,6 +38,7 @@ REGLES = {
     "seuil": "Dépense au-delà du seuil d'accord",
     "commission_loyer": "Commission (loyer non déduit)",
     "internet": "Internet (rechargements Isocel)",
+    "presence": "Présence (caméra)",
 }
 
 
@@ -286,12 +287,38 @@ def _internet(db: Session, aujourd_hui: date) -> list[Candidat]:
         Decimal(d["ecart_cumule"]), _mois(date.fromisoformat(d["debut"])), statement_id=d["statement_id"])]
 
 
+def _presence(db: Session) -> list[Candidat]:
+    from app.services.presence import synthese
+
+    s = synthese(db)
+    resultat = []
+    for p in s["presences_sans_sejour"]:
+        debut, fin = date.fromisoformat(p["debut"]), date.fromisoformat(p["fin"])
+        resultat.append(Candidat(
+            "presence", f"presence:sans_sejour:{p['debut']}",
+            "important" if p["nature"] == "probable" else "a_verifier",
+            f"Présence constatée sans séjour déclaré : du {debut:%d/%m/%Y} au {fin:%d/%m/%Y}",
+            f"La caméra du palier a enregistré des passages sur {p['duree']} jour(s) consécutifs, du {debut:%d/%m/%Y} "
+            f"au {fin:%d/%m/%Y}, sans séjour déclaré ni blocage qualifié sur ces dates. Ce n'est qu'un indice "
+            "(ménage, travaux, visite possibles) : à rapprocher du compte rendu de la période.",
+            {"debut": p["debut"], "fin": p["fin"], "duree": p["duree"], "nature": p["nature"]}, None, _mois(debut)))
+    for x in s["sejours_sans_detection"]:
+        arrivee, depart = date.fromisoformat(x["arrivee"]), date.fromisoformat(x["depart"])
+        resultat.append(Candidat(
+            "presence", f"presence:sans_detection:{x['reservation_id']}", "a_verifier",
+            f"Séjour déclaré sans détection de la caméra : {x['libelle']}",
+            f"Séjour du {arrivee:%d/%m/%Y} au {depart:%d/%m/%Y} : aucun passage enregistré par la caméra sur ces "
+            "dates, alors qu'elles sont toutes couvertes par une capture. Caméra éteinte ou carte pleine possibles.",
+            {"arrivee": x["arrivee"], "depart": x["depart"]}, None, _mois(arrivee), reservation_id=x["reservation_id"]))
+    return resultat
+
+
 def candidats(db: Session, aujourd_hui: date) -> list[Candidat]:
     depenses = _depenses(db)
     return (_ecarts_comptes_rendus(db) + _controle_airbnb(db) + _calendrier(db)
             + _justificatifs(db, aujourd_hui, depenses) + _doublons(depenses) + _inhabituelles(db, depenses)
             + _retard_et_solde(db, aujourd_hui) + _seuil(db, depenses) + _commission_loyer(db)
-            + _internet(db, aujourd_hui))
+            + _internet(db, aujourd_hui) + _presence(db))
 
 
 def detecter(db: Session, aujourd_hui: date | None = None) -> dict:

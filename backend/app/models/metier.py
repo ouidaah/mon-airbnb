@@ -437,3 +437,34 @@ class TaskRun(Base):
     status: Mapped[str] = mapped_column(String(10))
     message: Mapped[str | None] = mapped_column(Text)
     details: Mapped[dict] = mapped_column(JSONB, server_default="{}")
+
+
+class PresenceCapture(Base):
+    """Capture du calendrier de la caméra (Tapo) : un mois, une période couverte, validée par le propriétaire."""
+
+    __tablename__ = "presence_capture"
+
+    id: Mapped[int] = _id()
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"))
+    source: Mapped[str] = mapped_column(String(10), server_default="camera")
+    month: Mapped[date] = mapped_column(Date)
+    taken_on: Mapped[date] = mapped_column(Date)
+    document_id: Mapped[int] = mapped_column(ForeignKey("document.id"))
+    covered_from: Mapped[date | None] = mapped_column(Date)
+    covered_to: Mapped[date | None] = mapped_column(Date)
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PresenceDay(Base):
+    """Jour observé par une source ; un jour sans ligne n'est pas observé (jamais une absence)."""
+
+    __tablename__ = "presence_day"
+
+    id: Mapped[int] = _id()
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"))
+    source: Mapped[str] = mapped_column(String(10))
+    day: Mapped[date] = mapped_column(Date)
+    detected: Mapped[bool]
+    capture_id: Mapped[int | None] = mapped_column(ForeignKey("presence_capture.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -9,6 +9,7 @@
     docker compose exec api python -m app.cli detecter-anomalies                (cron quotidien)
     docker compose exec api python -m app.cli envoyer-rapport-mensuel [--mois AAAA-MM] [--essai]  (cron le 15)
     docker compose exec api python -m app.cli relever-internet                  (cron quotidien)
+    docker compose exec api python -m app.cli rappeler-captures [--essai]       (cron le 1er et le 15)
     docker compose exec -T api python -m app.cli signaler-tache sauvegarde ok|erreur "message"  (backup.sh)
 
 Chaque tâche planifiée est inscrite au journal des tâches (page Santé) ; un échec est notifié au propriétaire.
@@ -220,6 +221,27 @@ def envoyer_rapport_mensuel(mois: str | None, essai: bool) -> int:
     return _executer_tache("rapport", tache)
 
 
+def rappeler_captures(essai: bool) -> int:
+    from datetime import date
+
+    from app.services.presence import rappel
+    from app.services.taches import notifier
+
+    contenu = rappel(date.today())
+    if contenu is None:
+        print("Pas de rappel aujourd'hui (rappels le 1er et le 15).")
+        return 0
+    if essai:
+        print(f"[ESSAI] {contenu[0]}\n\n{contenu[1]}")
+        return 0
+
+    def tache():
+        resultat = notifier(*contenu)
+        return ("ok" if resultat == "notification envoyée" else "erreur"), f"{contenu[0]} : {resultat}", None
+
+    return _executer_tache("rappel_presence", tache)
+
+
 def signaler_tache(tache: str, statut: str, message: str) -> int:
     """Pour les tâches lancées hors de l'application (sauvegarde) : inscription au journal et notification."""
     _journaliser_tache(tache, statut, message, _maintenant())
@@ -240,6 +262,8 @@ def main(argv: list[str] | None = None) -> int:
     dep.add_argument("dossier", help="dossier contenant les justificatifs cités dans le JSON")
     commandes.add_parser("synchroniser-calendrier", help="lire le calendrier Airbnb (export iCal)")
     commandes.add_parser("detecter-anomalies", help="mettre à jour le registre des anomalies")
+    rap_cap = commandes.add_parser("rappeler-captures", help="rappel des captures de la caméra (le 1er et le 15)")
+    rap_cap.add_argument("--essai", action="store_true")
     commandes.add_parser("relever-internet", help="relever les rechargements Isocel dans la messagerie (lecture seule)")
     sig = commandes.add_parser("signaler-tache", help="inscrire le résultat d'une tâche externe (sauvegarde)")
     sig.add_argument("tache", choices=["sauvegarde"])
@@ -255,6 +279,8 @@ def main(argv: list[str] | None = None) -> int:
         return create_admin(args.username, args.reset_password)
     if args.commande == "detecter-anomalies":
         return detecter_anomalies()
+    if args.commande == "rappeler-captures":
+        return rappeler_captures(args.essai)
     if args.commande == "relever-internet":
         return relever_internet()
     if args.commande == "signaler-tache":

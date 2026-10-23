@@ -236,7 +236,7 @@ Contrôle indépendant de l'occupation réelle : captures du calendrier de la ca
 - **D24 — Rappels** : le 1er et le 15 à 9 h, au propriétaire seul. *Recommandé.*
 
 **Critères d'acceptation du Sprint 7**
-1. Les captures du 23/10 donnent : 24/09 → 06/10 (13 jours, séjour probable), 17/10 → 21/10 (5 jours, séjour probable), 23/10 (passage).
+1. Les captures du 23/10 donnent : 24/09 → 06/10 (13 jours, séjour probable) et 17/10 → 23/10 (7 jours, séjour probable). *Correction du 23/10 : la règle D21 validée (un jour vide toléré) rattache le 23/10 à la période du 17 au 21/10, le 22/10 étant observé sans détection ; la première rédaction le présentait à part.*
 2. Avec les données actuelles, 2 points « présence sans séjour déclaré » (important) ; ils disparaissent si le compte rendu n°11 déclare des séjours sur ces dates ou si un blocage est qualifié « usage propriétaire ».
 3. Un jour sans capture n'est jamais compté comme absence ; un séjour partiellement couvert n'est pas signalé.
 4. Aucune formulation ne qualifie un écart de fraude (test).

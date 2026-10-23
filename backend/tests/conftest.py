@@ -12,7 +12,7 @@ URL = os.environ.get("TEST_DATABASE_URL")
 BACKEND = Path(__file__).parent.parent
 MOT_DE_PASSE = "Un-mot-de-passe-de-test-solide-2026"
 TABLES_MUTABLES = (
-    "task_run", "internet_recharge",
+    "presence_day", "presence_capture", "task_run", "internet_recharge",
     "anomaly", "import_row", "import_batch", "email_reminder", "airbnb_calendar_event", "calendar_sync",
     "calendar_block", "concierge_statement_line", "expense_document", "expense", "money_movement", "payout",
     "reservation", "concierge_statement", "document", "user_session", "login_attempt", "audit_log", "app_user",

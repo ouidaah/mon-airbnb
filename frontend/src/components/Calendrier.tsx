@@ -12,6 +12,7 @@ type Jour = {
   airbnb: { kind: "reserve" | "bloque"; code: string | null } | null;
   blocage: { id: number; reason: string } | null;
   ecarts: string[];
+  presence: boolean | null;
 };
 type EcartCal = { type: string; debut: string; fin: string; nuits: number; message: string };
 type Vue = { mois: string; jours: Jour[]; fenetre: { debut: string; fin: string } | null; ecarts_du_mois: EcartCal[] };
@@ -36,6 +37,7 @@ function description(j: Jour): string[] {
   if (j.sejour) lignes.push(`Séjour déclaré : ${j.sejour.libelle} (${SOURCES[j.sejour.source] ?? j.sejour.source})`);
   if (j.airbnb) lignes.push(j.airbnb.kind === "reserve" ? `Réservé sur Airbnb${j.airbnb.code ? ` (${j.airbnb.code})` : ""}` : "Bloqué sur Airbnb");
   if (j.blocage) lignes.push(`Bloqué par vous : ${MOTIFS[j.blocage.reason]}`);
+  if (j.presence === true) lignes.push("Passage enregistré par la caméra");
   if (!lignes.length) lignes.push("Libre");
   return lignes;
 }
@@ -103,6 +105,7 @@ export default function Calendrier() {
         <li><i className="case-sejour serie-2" />Séjour Agence</li>
         <li><i className="case-blocage" />Bloqué par vous</li>
         <li><i className="repere-airbnb" />Réservé ou bloqué sur Airbnb</li>
+        <li><i className="point-presence" />Passage (caméra)</li>
         <li><span className="marque-ecart">!</span>À vérifier</li>
       </ul>
       <Etat chargement={vue.chargement} erreur={vue.erreur}>
@@ -122,6 +125,7 @@ export default function Calendrier() {
                     aria-label={`${formaterDate(j.date)} : ${description(j).join(", ")}${j.ecarts.length ? ", à vérifier" : ""}`}>
                     <span className="numero">{Number(j.date.slice(8))}</span>
                     {j.airbnb && <i className={`repere-airbnb ${j.airbnb.kind}`} aria-hidden="true" />}
+                    {j.presence && <i className="point-presence" aria-hidden="true" />}
                     {j.ecarts.length > 0 && <span className="marque-ecart" aria-hidden="true">!</span>}
                   </button>
                 );

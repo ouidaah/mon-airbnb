@@ -23,6 +23,7 @@ TACHES = {
     "anomalies": ("Détection des points à vérifier", 26),
     "relance": ("Contrôle du retard de compte rendu", 26),
     "rapport": ("Rapport mensuel", 24 * 32),
+    "rappel_presence": ("Rappel des captures de la caméra", 24 * 17),
 }
 
 

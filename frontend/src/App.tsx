@@ -18,6 +18,7 @@ import Internet from "./pages/Internet";
 import RapportMensuel from "./pages/RapportMensuel";
 import Regularisation from "./pages/Regularisation";
 import Rapprochement from "./pages/Rapprochement";
+import Presence from "./pages/Presence";
 import Reservations from "./pages/Reservations";
 import PageSante from "./pages/Sante";
 import TableauDeBord from "./pages/TableauDeBord";
@@ -83,6 +84,7 @@ export default function App() {
           <Route path="/internet" element={<Internet />} />
           <Route path="/exports" element={<Exports />} />
           <Route path="/sante" element={<PageSante />} />
+          <Route path="/presence" element={<Presence />} />
           <Route path="/parametres" element={<Parametres utilisateur={session.username} onDeconnexion={deconnecter} />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
