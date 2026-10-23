@@ -1,6 +1,20 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 6 validé** (23/10/2026), recette faite ([docs/12-recette.md](docs/12-recette.md)). Sprint 7 « Présence » proposé (D21 à D24).
+Statut : **Sprint 7 livré** (23/10/2026), en attente de validation. Sprint 6 validé (recette : [docs/12-recette.md](docs/12-recette.md)).
+
+## Bilan du Sprint 7 — Présence (23/10/2026)
+
+| # | Critère d'acceptation | Résultat |
+|---|---|---|
+| 1 | Périodes des captures du 23/10 | ✅ 24/09 → 06/10 (13 jours) et 17/10 → 23/10 (7 jours), séjours probables — le 23/10 est rattaché à la seconde période par la règle D21 (22/10 observé sans détection), correction de la rédaction initiale |
+| 2 | 2 points « présence sans séjour déclaré » ; disparition si séjour déclaré ou blocage qualifié | ✅ en production (2 points importants, notification envoyée) ; disparition vérifiée par test (blocage « usage propriétaire ») |
+| 3 | Jour non couvert ≠ absence ; séjour partiellement couvert non signalé | ✅ tests (septembre 1-23 « non couvert ») |
+| 4 | Aucune mention de fraude | ✅ test |
+| 5 | Rappels le 1er et le 15, au propriétaire seul | ✅ test ; cron `0 9 1,15 * *` |
+| 6 | Seconde source (Nuki) : mêmes périodes | ✅ test avec une source « nuki » simulée |
+| 7 | iPhone | ✅ parcours Playwright ajouté (6 au total) ; écran de saisie vérifié avec la vraie capture |
+
+Tests : 183 backend + 21 frontend + 6 de bout en bout.
 
 ## Sprint 6 — état au 23/10/2026
 
