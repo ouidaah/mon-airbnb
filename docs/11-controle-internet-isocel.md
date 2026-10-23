@@ -41,9 +41,11 @@ Interruptions (alertes « Vous nous manquez » ou écart entre expiration et rec
 
 **Constat** : sur les comptes rendus n°1 à 10, **135 000 FCFA** déclarés pour **150 000 FCFA** de rechargements constatés entre le 06/10/2025 et le 19/08/2026. Aucun mois n'est déclaré en trop de façon avérée ; les rechargements d'octobre et novembre 2025 n'ont été déclarés dans aucun compte rendu. Le seul point à clarifier est le rattachement des rechargements du 06/07 et du 29/08 aux comptes rendus n°9 et 10 (45 000 déclarés pour ces deux comptes rendus).
 
-## Point à vérifier par le propriétaire
+## Paiements en ligne du 24/12/2025 et du 25/01/2026
 
-Les rechargements du **24/12/2025** et du **25/01/2026** ont été payés en ligne (FedaPay, isopay.bj), précédés chacun d'une demande de mot de passe temporaire sur le compte client Isocel, et le reçu a été envoyé à l'adresse du propriétaire. Si le propriétaire a lui-même effectué ces paiements, les 15 000 FCFA déclarés dans les comptes rendus n°3 et 4 correspondraient à une dépense qu'il a supportée directement. Sinon, la conciergerie a utilisé le compte en ligne, ce qui est cohérent avec la déclaration.
+Ces deux rechargements ont été payés en ligne (FedaPay, isopay.bj), précédés chacun d'une demande de mot de passe temporaire sur le compte client Isocel ; le reçu a été envoyé à l'adresse du propriétaire. **Le propriétaire confirme (23/10/2026) n'avoir effectué aucun paiement Isocel** : c'est la conciergerie qui a payé, ce qui est cohérent avec les 15 000 FCFA déclarés dans les comptes rendus n°3 et 4.
+
+**Conclusion** : les dépenses internet déclarées sont justifiées. Aucun point Isocel n'est à inscrire dans le mail à la conciergerie, hormis, si on le souhaite, la question de rattachement ci-dessous.
 
 ## Questions à poser (formulation neutre, seulement si utile)
 
