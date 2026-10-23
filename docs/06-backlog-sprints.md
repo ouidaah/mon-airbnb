@@ -173,12 +173,13 @@ P2 : notification par e-mail des nouvelles anomalies et des échecs de sauvegard
 | 6c — Notifications | E-mail au propriétaire seul : nouveau point « important », échec de sauvegarde, échec d'une tâche planifiée. Page Santé : dernière exécution de chaque tâche, dernière sauvegarde, espace disque |
 | 6d — Durcissement | En-têtes de sécurité (CSP, HSTS, etc.) vérifiés ; `pip-audit` et `npm audit` dans la CI ; revue des droits et des journaux ; nouvelle restauration complète testée |
 | 6e — Tests de bout en bout | Playwright en CI, moteur WebKit au format iPhone : connexion, saisie d'une dépense avec justificatif, import Airbnb, tableau de bord, rapport |
+| 6g — Lecture des factures (OCR) | Sur une dépense, « Lire le justificatif » : texte extrait directement des PDF numériques, sinon reconnaissance de caractères (Tesseract, français) sur les PDF scannés et les photos (JPEG/PNG, photo iPhone). Propose date, montant total, fournisseur et numéro de facture dans le formulaire, avec le texte lu affiché à côté ; **rien n'est enregistré sans clic sur « Valider »**. Un document illisible (reçu manuscrit, photo floue) est signalé comme tel, saisie manuelle. Une analyse à la fois, limitée en durée et en mémoire |
 | 6f — Recette | Vérification des 11 critères de réussite du cahier des charges, preuve à l'appui pour chacun |
 
 **Décisions à valider**
 - **D17 — Accès Gmail** : réutilisation du mot de passe d'application Gmail déjà configuré pour les relances (choix du propriétaire, 23/10/2026) ; lecture seule, deux expéditeurs seulement ; aucune suppression, aucun marquage « lu ».
 - **D18 — Règle de rapprochement internet** : comparaison **cumulée** (déclaré ≤ rechargé), pas mois par mois, car un rechargement fait en fin de période est souvent déclaré dans le compte rendu suivant (cas des n°9 et 10). *Recommandé.*
-- **D19 — OCR abandonné** : la conciergerie ne transmet pas de factures ; les justificatifs restent joints à la main. *Recommandé.*
+- **D19 — OCR conservé** (décision du propriétaire, 23/10/2026) : le propriétaire va demander les factures à la conciergerie. Fonction d'aide à la saisie uniquement : l'OCR propose, le propriétaire valide.
 - **D20 — Notifications** au propriétaire seul, jamais à la conciergerie. *Recommandé.*
 
 **Critères d'acceptation du Sprint 6**
@@ -190,7 +191,8 @@ P2 : notification par e-mail des nouvelles anomalies et des échecs de sauvegard
 6. `pip-audit` et `npm audit` sans vulnérabilité haute ; en-têtes de sécurité présents (vérifiés sur la production).
 7. Les tests Playwright WebKit iPhone passent en CI.
 8. Restauration complète réussie sur une base temporaire, comptages identiques.
-9. Les 11 critères de réussite sont vérifiés un à un, avec preuve.
+9. OCR : sur une facture PDF numérique et sur une photo de facture imprimée, la date et le montant proposés sont exacts ; un document illisible produit le message « non lisible » ; aucune dépense n'est créée ni modifiée sans « Valider » (test) ; la mémoire du service reste sous sa limite pendant l'analyse (mesure en production).
+10. Les 11 critères de réussite sont vérifiés un à un, avec preuve.
 
 ---
 
