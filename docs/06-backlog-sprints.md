@@ -164,6 +164,34 @@ P2 : OCR (PDF texte + Tesseract) avec formulaire de validation · détection « 
 P1 : exports CSV/XLSX · contrôles nocturnes automatiques · revue de sécurité (en-têtes, dépendances, `pip-audit` / `npm audit`) · tests de bout en bout Playwright sur iPhone (WebKit) · nouveau test de restauration · recette des 11 critères de réussite.
 P2 : notification par e-mail des nouvelles anomalies et des échecs de sauvegarde · page Santé.
 
+### Plan détaillé du Sprint 6 (proposé le 23/10/2026)
+
+| Lot | Contenu |
+|---|---|
+| 6a — Relevé Isocel dans Gmail | Lecture quotidienne (6 h 15) de la messagerie du propriétaire par IMAP, **en lecture seule** (dossier ouvert sans droit d'écriture), limitée aux expéditeurs `sys-ara@isoceltelecom.net` et `no-reply@fedapay.com`. Seuls la date, le montant, le compte et la date d'expiration sont conservés (pas le message). Reprise de l'historique au premier passage (13 rechargements attendus). Écran « Internet » : rechargements, coupures, rapprochement avec les lignes « Isocèl » des comptes rendus. Point à vérifier si le cumul déclaré dépasse le cumul des rechargements constatés |
+| 6b — Exports | CSV (séparateur `;`, virgule décimale, UTF-8 avec BOM : s'ouvre directement dans Excel en français) et XLSX : dépenses, séjours, comptes rendus, historique mensuel, points à vérifier, rechargements internet |
+| 6c — Notifications | E-mail au propriétaire seul : nouveau point « important », échec de sauvegarde, échec d'une tâche planifiée. Page Santé : dernière exécution de chaque tâche, dernière sauvegarde, espace disque |
+| 6d — Durcissement | En-têtes de sécurité (CSP, HSTS, etc.) vérifiés ; `pip-audit` et `npm audit` dans la CI ; revue des droits et des journaux ; nouvelle restauration complète testée |
+| 6e — Tests de bout en bout | Playwright en CI, moteur WebKit au format iPhone : connexion, saisie d'une dépense avec justificatif, import Airbnb, tableau de bord, rapport |
+| 6f — Recette | Vérification des 11 critères de réussite du cahier des charges, preuve à l'appui pour chacun |
+
+**Décisions à valider**
+- **D17 — Accès Gmail** : réutilisation du mot de passe d'application Gmail déjà configuré pour les relances (choix du propriétaire, 23/10/2026) ; lecture seule, deux expéditeurs seulement ; aucune suppression, aucun marquage « lu ».
+- **D18 — Règle de rapprochement internet** : comparaison **cumulée** (déclaré ≤ rechargé), pas mois par mois, car un rechargement fait en fin de période est souvent déclaré dans le compte rendu suivant (cas des n°9 et 10). *Recommandé.*
+- **D19 — OCR abandonné** : la conciergerie ne transmet pas de factures ; les justificatifs restent joints à la main. *Recommandé.*
+- **D20 — Notifications** au propriétaire seul, jamais à la conciergerie. *Recommandé.*
+
+**Critères d'acceptation du Sprint 6**
+1. Le premier relevé Gmail retrouve les 13 rechargements du document 11 ; relancé, il ne crée aucun doublon ; un mot de passe invalide ou une messagerie injoignable produit un message clair, sans effacer les données.
+2. Le relevé n'ouvre la messagerie qu'en lecture seule (test) et ne lit que les deux expéditeurs autorisés.
+3. Le rapprochement internet reproduit le document 11 : 135 000 déclarés pour 150 000 rechargés sur les n°1 à 10, aucun point à vérifier.
+4. Chaque export s'ouvre dans Excel en français avec les montants exacts (somme identique au tableau de bord, au franc près).
+5. Un échec de sauvegarde simulé déclenche un e-mail au propriétaire.
+6. `pip-audit` et `npm audit` sans vulnérabilité haute ; en-têtes de sécurité présents (vérifiés sur la production).
+7. Les tests Playwright WebKit iPhone passent en CI.
+8. Restauration complète réussie sur une base temporaire, comptages identiques.
+9. Les 11 critères de réussite sont vérifiés un à un, avec preuve.
+
 ---
 
 # 7. Critères d'acceptation du Sprint 0
