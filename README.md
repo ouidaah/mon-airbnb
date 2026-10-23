@@ -1,6 +1,6 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 6 livré** (23/10/2026), recette faite ([docs/12-recette.md](docs/12-recette.md)), en attente de validation.
+Statut : **Sprint 6 validé** (23/10/2026), recette faite ([docs/12-recette.md](docs/12-recette.md)). Sprint 7 « Présence » proposé (D21 à D24).
 
 ## Sprint 6 — état au 23/10/2026
 

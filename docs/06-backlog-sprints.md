@@ -218,3 +218,29 @@ Contrôle indépendant de l'occupation réelle : captures du calendrier de la ca
 - Rapprochement avec les séjours déclarés, les réservations Airbnb, les blocages et les ménages ; points neutres « présence sans séjour déclaré » (important si ≥ 3 jours) et « séjour déclaré sans détection » (à vérifier).
 - Précision du propriétaire (23/10/2026) : les séjours en famille seront **bloqués sur Airbnb** ; une période bloquée sur Airbnb explique donc une présence.
 - Déjà relevé sur les captures du 23/10 : présences du 24/09 au 06/10 et du 17 au 21/10, sans réservation Airbnb connue ; à confronter au compte rendu n°11 (attendu).
+
+### Plan détaillé du Sprint 7 (proposé le 23/10/2026)
+
+| Lot | Contenu |
+|---|---|
+| 7a — Jours de présence | Table des jours observés par source (caméra aujourd'hui, Nuki demain) : présence détectée oui/non, capture justificative ; un jour sans capture est « non couvert », jamais « absent » |
+| 7b — Saisie caméra | Plus → Présence : choix du mois, dépôt de la capture Tapo depuis l'iPhone, jours cochés à la main sur un calendrier à côté de l'image, validation ; reprise des captures du 23/10 (septembre et octobre) |
+| 7c — Périodes et rapprochement | Regroupement des jours en périodes ; comparaison avec les séjours déclarés (comptes rendus), les réservations Airbnb et les blocages qualifiés ; superposition dans le calendrier de l'écran Séjours |
+| 7d — Points à vérifier | « Présence sans séjour déclaré » et « séjour déclaré sans détection », formulations neutres, inclus dans le brouillon de points à discuter |
+| 7e — Rappels | E-mail au propriétaire le 1er (capture du mois écoulé) et le 15 (mois en cours) |
+
+**Décisions à valider**
+- **D21 — Règle des périodes** : un jour vide toléré au milieu d'une période ; 1 jour = passage (ménage, visite : rien n'est signalé) ; 2 jours = séjour possible ; 3 jours et plus = séjour probable. *Recommandé.*
+- **D22 — Ce qui explique une présence** : un séjour déclaré, ou un blocage que vous avez qualifié dans l'application (usage propriétaire, travaux). Un blocage Airbnb seul ne suffit pas, car son motif est inconnu (D13) : vous le qualifiez d'un geste quand il s'agit d'un séjour en famille. *Recommandé.*
+- **D23 — Séjour déclaré sans détection** : signalé seulement si tous ses jours sont couverts par une capture, avec la gravité « à vérifier » (caméra éteinte ou carte pleine possibles). *Recommandé.*
+- **D24 — Rappels** : le 1er et le 15 à 9 h, au propriétaire seul. *Recommandé.*
+
+**Critères d'acceptation du Sprint 7**
+1. Les captures du 23/10 donnent : 24/09 → 06/10 (13 jours, séjour probable), 17/10 → 21/10 (5 jours, séjour probable), 23/10 (passage).
+2. Avec les données actuelles, 2 points « présence sans séjour déclaré » (important) ; ils disparaissent si le compte rendu n°11 déclare des séjours sur ces dates ou si un blocage est qualifié « usage propriétaire ».
+3. Un jour sans capture n'est jamais compté comme absence ; un séjour partiellement couvert n'est pas signalé.
+4. Aucune formulation ne qualifie un écart de fraude (test).
+5. Rappels envoyés le 1er et le 15 au seul propriétaire (test).
+6. Le moteur accepte une seconde source : un test avec une source « nuki » simulée donne les mêmes périodes.
+7. Écrans lisibles sur iPhone (parcours Playwright ajouté).
+
