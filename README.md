@@ -1,8 +1,10 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 7 livré** (23/10/2026), en attente de validation. Sprint 6 validé (recette : [docs/12-recette.md](docs/12-recette.md)).
+Statut : **Sprints 0 à 7 validés** (23/10/2026) ; application en exploitation. Recette : [docs/12-recette.md](docs/12-recette.md).
 
-## Bilan du Sprint 7 — Présence (23/10/2026)
+À venir (non planifié) : intégration de la serrure Nuki (historique officiel, quand elle sera posée) ; OCR des factures (D19, quand la conciergerie les transmettra).
+
+## Bilan du Sprint 7 — Présence (23/10/2026, validé)
 
 | # | Critère d'acceptation | Résultat |
 |---|---|---|
