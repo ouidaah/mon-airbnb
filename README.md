@@ -1,6 +1,6 @@
 # Mon Airbnb — application privée de pilotage locatif
 
-Statut : **Sprint 5 livré** (22/10/2026), en attente de validation. Import du fichier Airbnb réel en production encore à faire par le propriétaire.
+Statut : **Sprint 5 livré** (22-23/10/2026), en attente de validation.
 
 En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/exploitation.md](docs/exploitation.md)
 
@@ -14,6 +14,8 @@ En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/
 | 4 | Aucune anomalie qualifiée de fraude | ✅ test (titres, messages et brouillon) ; intitulés neutres pour la conciergerie |
 | 5 | Rapport PDF conforme au tableau de bord, mention non fiscale | ✅ test (mêmes indicateurs) ; PDF vérifié visuellement |
 | 6 | Écrans iPhone | ✅ capture à 390 px |
+
+**Complément du 23/10/2026 — commission et loyer.** Précision du propriétaire : le loyer et les charges locatives sont des charges de l'appartement depuis la signature (article 5), connues de la conciergerie. Déduits du bénéfice de chaque compte rendu : commission **805 287 → 215 337 FCFA**, soit **589 950 FCFA à régulariser** (675 732 avec report des déficits, non retenu) ; 4 périodes sur 10 déficitaires après loyer. **Solde dû après régularisation : 3 811 108 FCFA** (vérifié en production). Import Airbnb réel fait en production (11 rapprochés, 1 dates différentes, 2 nouveaux).
 
 Nouvelles tâches planifiées : détection des anomalies (6 h 30), rapport mensuel au propriétaire (le 15 à 9 h). OCR reporté au Sprint 6 (D14). Tests : 131 backend + 14 frontend.
 
