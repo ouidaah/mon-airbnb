@@ -37,6 +37,7 @@ REGLES = {
     "solde": "Sommes non versées",
     "seuil": "Dépense au-delà du seuil d'accord",
     "commission_loyer": "Commission (loyer non déduit)",
+    "internet": "Internet (rechargements Isocel)",
 }
 
 
@@ -270,11 +271,27 @@ def _commission_loyer(db: Session) -> list[Candidat]:
         {"totaux": r["totaux"], "methode": r["methode"]}, ecart)]
 
 
+def _internet(db: Session, aujourd_hui: date) -> list[Candidat]:
+    from app.services.internet import TOLERANCE_JOURS, rapprochement
+
+    d = rapprochement(db, aujourd_hui)["depassement"]
+    if d is None:
+        return []
+    return [Candidat(
+        "internet", "internet:cumul", "a_verifier", "Internet : montant déclaré supérieur aux rechargements constatés",
+        f"Jusqu'au compte rendu n°{d['numero']}, {_fcfa(d['cumul_declare'])} déclarés en internet pour "
+        f"{_fcfa(d['cumul_recharge'])} de rechargements Isocel confirmés par e-mail (tolérance de {TOLERANCE_JOURS} "
+        f"jours après la période), soit {_fcfa(d['ecart_cumule'])} sans rechargement correspondant.",
+        {k: d[k] for k in ("numero", "cumul_declare", "cumul_recharge", "ecart_cumule")},
+        Decimal(d["ecart_cumule"]), _mois(date.fromisoformat(d["debut"])), statement_id=d["statement_id"])]
+
+
 def candidats(db: Session, aujourd_hui: date) -> list[Candidat]:
     depenses = _depenses(db)
     return (_ecarts_comptes_rendus(db) + _controle_airbnb(db) + _calendrier(db)
             + _justificatifs(db, aujourd_hui, depenses) + _doublons(depenses) + _inhabituelles(db, depenses)
-            + _retard_et_solde(db, aujourd_hui) + _seuil(db, depenses) + _commission_loyer(db))
+            + _retard_et_solde(db, aujourd_hui) + _seuil(db, depenses) + _commission_loyer(db)
+            + _internet(db, aujourd_hui))
 
 
 def detecter(db: Session, aujourd_hui: date | None = None) -> dict:
@@ -283,6 +300,7 @@ def detecter(db: Session, aujourd_hui: date | None = None) -> dict:
     bien = logement(db)
     existantes = {a.fingerprint: a for a in db.scalars(select(Anomaly))}
     vues, bilan = set(), {"nouvelles": 0, "rouvertes": 0, "resolues": 0, "detectees": 0}
+    importantes = []  # nouvelles ou rouvertes, pour la notification au propriétaire
     for c in candidats(db, aujourd_hui):
         if c.fingerprint in vues:
             continue
@@ -296,6 +314,8 @@ def detecter(db: Session, aujourd_hui: date | None = None) -> dict:
         if a is None:
             db.add(Anomaly(property_id=bien.id, fingerprint=c.fingerprint, data_hash=empreinte, **valeurs))
             bilan["nouvelles"] += 1
+            if c.severity == "important":
+                importantes.append(c.title)
             continue
         for cle, valeur in valeurs.items():
             setattr(a, cle, valeur)
@@ -306,6 +326,8 @@ def detecter(db: Session, aujourd_hui: date | None = None) -> dict:
             a.resolution_note = f"{a.resolution_note or ''} — rouverte le {aujourd_hui:%d/%m/%Y} ({note})".strip(" —")
             a.status, a.resolved_at = "ouverte", None
             bilan["rouvertes"] += 1
+            if c.severity == "important":
+                importantes.append(c.title)
         a.data_hash = empreinte
     for empreinte, a in existantes.items():
         if empreinte not in vues and a.status in STATUTS_ACTIFS:
@@ -314,4 +336,5 @@ def detecter(db: Session, aujourd_hui: date | None = None) -> dict:
                                  "ou complétées.")
             bilan["resolues"] += 1
     db.flush()
+    bilan["nouvelles_importantes"] = importantes
     return bilan

@@ -17,6 +17,9 @@ htmlcov/
 node_modules/
 frontend/dist/
 coverage/
+frontend/test-results/
+frontend/playwright-report/
+backend/data-e2e/
 
 # Éditeurs et systèmes
 .vscode/

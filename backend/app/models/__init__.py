@@ -13,12 +13,14 @@ from app.models.metier import (
     ExpenseDocument,
     ImportBatch,
     ImportRow,
+    InternetRecharge,
     LoginAttempt,
     ManagementContract,
     MoneyMovement,
     Payout,
     Reservation,
     Supplier,
+    TaskRun,
     UserSession,
 )
 from app.models.socle import AppUser, AuditLog, Currency, Property
@@ -41,6 +43,7 @@ __all__ = [
     "ExpenseDocument",
     "ImportBatch",
     "ImportRow",
+    "InternetRecharge",
     "LoginAttempt",
     "ManagementContract",
     "MoneyMovement",
@@ -48,5 +51,6 @@ __all__ = [
     "Property",
     "Reservation",
     "Supplier",
+    "TaskRun",
     "UserSession",
 ]

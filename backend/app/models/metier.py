@@ -406,3 +406,34 @@ class Anomaly(Base):
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolution_note: Mapped[str | None] = mapped_column(Text)
+
+
+class InternetRecharge(Base):
+    """Rechargement Isocel constaté dans la messagerie du propriétaire (preuve du rechargement, pas du payeur)."""
+
+    __tablename__ = "internet_recharge"
+
+    id: Mapped[int] = _id()
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"))
+    account_number: Mapped[str] = mapped_column(String(30))
+    recharged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    amount: Mapped[Decimal] = mapped_column(Montant)
+    currency: Mapped[str] = mapped_column(ForeignKey("currency.code"), server_default="XOF")
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    paid_online_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    message_id: Mapped[str] = mapped_column(String(300), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class TaskRun(Base):
+    """Journal des tâches planifiées (page Santé, notifications d'échec)."""
+
+    __tablename__ = "task_run"
+
+    id: Mapped[int] = _id()
+    task: Mapped[str] = mapped_column(String(40))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(10))
+    message: Mapped[str | None] = mapped_column(Text)
+    details: Mapped[dict] = mapped_column(JSONB, server_default="{}")

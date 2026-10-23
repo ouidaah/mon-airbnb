@@ -21,6 +21,11 @@ POSTGRES_DB="$(lire_env POSTGRES_DB)"
 umask 077
 mkdir -p "$DEST"
 
+# Résultat inscrit au journal des tâches de l'application (page Santé) ; un échec est notifié au propriétaire.
+# Le signalement ne doit jamais faire échouer la sauvegarde elle-même.
+signaler() { docker compose exec -T api python -m app.cli signaler-tache sauvegarde "$1" "$2" > /dev/null 2>&1 || true; }
+trap 'signaler erreur "échec à la ligne $LINENO (étiquette $ETIQUETTE)"' ERR
+
 docker compose exec -T db pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc > "$DEST/db-$TS-$ETIQUETTE.dump"
 tar -C "$APP_DIR/data" -czf "$DEST/documents-$TS-$ETIQUETTE.tar.gz" documents
 (cd "$DEST" && sha256sum "db-$TS-$ETIQUETTE.dump" "documents-$TS-$ETIQUETTE.tar.gz" > "SHA256SUMS-$TS-$ETIQUETTE")
@@ -32,4 +37,6 @@ docker compose exec -T db pg_restore --list < "$DEST/db-$TS-$ETIQUETTE.dump" > /
 find "$DEST" -maxdepth 1 -type f -mtime +14 ! -name '*-01_*' -delete
 find "$DEST" -maxdepth 1 -type f -mtime +366 -delete
 
-echo "$(date -Is) sauvegarde OK : $TS-$ETIQUETTE ($(du -sh "$DEST/db-$TS-$ETIQUETTE.dump" | cut -f1) base)"
+RESUME="$TS-$ETIQUETTE ($(du -sh "$DEST/db-$TS-$ETIQUETTE.dump" | cut -f1) base)"
+signaler ok "$RESUME"
+echo "$(date -Is) sauvegarde OK : $RESUME"

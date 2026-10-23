@@ -15,9 +15,11 @@ from app.api import (
     conciergerie,
     controle,
     depenses,
+    exports,
     imports,
     referentiels,
     reservations,
+    suivi,
     tableau,
 )
 from app.core.config import get_settings
@@ -39,7 +41,8 @@ app = FastAPI(
 ROUTES_PUBLIQUES = {"/api/health", "/api/auth/login", "/api/docs", "/api/openapi.json", "/api/docs/oauth2-redirect"}
 
 app.include_router(auth.public)
-for module in (auth, referentiels, conciergerie, depenses, reservations, tableau, calendrier, imports, controle):
+for module in (auth, referentiels, conciergerie, depenses, reservations, tableau, calendrier, imports, controle,
+               suivi, exports):
     app.include_router(module.protege if module is auth else module.router)
 
 

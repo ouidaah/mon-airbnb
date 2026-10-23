@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""
+    imap_host: str = "imap.gmail.com"  # relevé des rechargements Isocel (lecture seule, même identifiant)
     relance_active: bool = False
     relance_destinataire: str = ""
     relance_copie: str = ""

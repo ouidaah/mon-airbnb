@@ -195,6 +195,9 @@ export default function Parametres({ utilisateur, onDeconnexion }: { utilisateur
         <p><Link to="/versements">Versements reçus de la conciergerie</Link></p>
         <p><Link to="/imports">Importer un export Airbnb (CSV)</Link></p>
         <p><Link to="/rapprochement">Contrôle Airbnb ↔ comptes rendus</Link></p>
+        <p><Link to="/internet">Internet (rechargements Isocel)</Link></p>
+        <p><Link to="/exports">Exports (Excel, CSV)</Link></p>
+        <p><Link to="/sante">Santé de l'application</Link></p>
         <button className="secondaire" onClick={onDeconnexion}>Se déconnecter</button>
       </section>
       <CalendrierAirbnb />

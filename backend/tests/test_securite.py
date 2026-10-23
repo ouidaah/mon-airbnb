@@ -3,7 +3,6 @@
 import re
 from datetime import UTC, datetime, timedelta
 
-from fastapi.routing import APIRoute
 from sqlalchemy import text
 
 from app.main import ROUTES_PUBLIQUES, app
@@ -13,16 +12,17 @@ pytestmark = besoin_db
 
 
 def test_toutes_les_routes_sont_protegees(client):
+    # Inventaire par le schéma OpenAPI (public et stable) : FastAPI n'expose plus les routes incluses dans app.routes
     verifiees = 0
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or route.path in ROUTES_PUBLIQUES:
+    for chemin_modele, methodes in app.openapi()["paths"].items():
+        if chemin_modele in ROUTES_PUBLIQUES:
             continue
-        chemin = re.sub(r"\{[^}]+\}", "1", route.path)
-        for methode in route.methods:
-            reponse = client.request(methode, chemin)
-            assert reponse.status_code == 401, f"{methode} {route.path} répond {reponse.status_code} sans session"
+        chemin = re.sub(r"\{[^}]+\}", "1", chemin_modele)
+        for methode in methodes:
+            reponse = client.request(methode.upper(), chemin)
+            assert reponse.status_code == 401, f"{methode} {chemin_modele} répond {reponse.status_code} sans session"
             verifiees += 1
-    assert verifiees >= 25
+    assert verifiees >= 60
 
 
 def test_modification_sans_jeton_csrf_refusee(connecte):

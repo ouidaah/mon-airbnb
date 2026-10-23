@@ -12,11 +12,14 @@ import NouveauCompteRendu from "./pages/NouveauCompteRendu";
 import Parametres from "./pages/Parametres";
 import Anomalies from "./pages/Anomalies";
 import Contrat from "./pages/Contrat";
+import Exports from "./pages/Exports";
 import Imports from "./pages/Imports";
+import Internet from "./pages/Internet";
 import RapportMensuel from "./pages/RapportMensuel";
 import Regularisation from "./pages/Regularisation";
 import Rapprochement from "./pages/Rapprochement";
 import Reservations from "./pages/Reservations";
+import PageSante from "./pages/Sante";
 import TableauDeBord from "./pages/TableauDeBord";
 import Versements from "./pages/Versements";
 
@@ -77,6 +80,9 @@ export default function App() {
           <Route path="/contrat" element={<Contrat />} />
           <Route path="/rapport" element={<RapportMensuel />} />
           <Route path="/regularisation" element={<Regularisation />} />
+          <Route path="/internet" element={<Internet />} />
+          <Route path="/exports" element={<Exports />} />
+          <Route path="/sante" element={<PageSante />} />
           <Route path="/parametres" element={<Parametres utilisateur={session.username} onDeconnexion={deconnecter} />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

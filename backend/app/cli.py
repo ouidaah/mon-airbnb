@@ -8,6 +8,10 @@
     docker compose exec api python -m app.cli relancer-compte-rendu [--essai]   (cron quotidien)
     docker compose exec api python -m app.cli detecter-anomalies                (cron quotidien)
     docker compose exec api python -m app.cli envoyer-rapport-mensuel [--mois AAAA-MM] [--essai]  (cron le 15)
+    docker compose exec api python -m app.cli relever-internet                  (cron quotidien)
+    docker compose exec -T api python -m app.cli signaler-tache sauvegarde ok|erreur "message"  (backup.sh)
+
+Chaque tâche planifiée est inscrite au journal des tâches (page Santé) ; un échec est notifié au propriétaire.
 
 Le mot de passe est toujours saisi de façon masquée (getpass) : jamais en argument, donc jamais dans
 l'historique du shell ni dans la liste des processus.
@@ -98,20 +102,62 @@ def importer_depenses(chemin: str, dossier: str) -> int:
     return 0
 
 
+def _journaliser_tache(tache: str, statut: str, message: str, debut: datetime, details: dict | None = None) -> None:
+    """Inscrit l'exécution au journal (session séparée : un échec de la tâche n'empêche pas son inscription)."""
+    from sqlalchemy.orm import Session
+
+    from app.services.taches import enregistrer
+
+    with Session(get_engine()) as db:
+        enregistrer(db, tache, statut, message, details=details, debut=debut)
+        db.commit()
+
+
+def _executer_tache(tache: str, fonction) -> int:
+    """Exécute fonction() → (statut, message, details), la journalise, et convertit toute exception en échec."""
+    debut = _maintenant()
+    try:
+        statut, message, details = fonction()
+    except Exception as erreur:  # noqa: BLE001 - l'échec est journalisé et notifié, puis signalé à cron
+        statut, message, details = "erreur", f"{type(erreur).__name__} : {str(erreur)[:500]}", None
+    print(f"{_maintenant():%Y-%m-%d %H:%M} {tache} {statut} : {message}")
+    _journaliser_tache(tache, statut, message, debut, details)
+    return 0 if statut == "ok" else 1
+
+
 def synchroniser_calendrier() -> int:
     from sqlalchemy.orm import Session
 
     from app.services.calendrier import LienInvalide, synchroniser
 
-    with Session(get_engine()) as db:
-        try:
-            synchro = synchroniser(db, origine="automatique")
-        except LienInvalide as erreur:
-            print(f"Synchronisation non lancée : {erreur}")
-            return 0
-        db.commit()
-    print(f"{datetime.now(UTC):%Y-%m-%d %H:%M} {synchro.status} : {synchro.message}")
-    return 0 if synchro.status == "ok" else 1
+    def tache():
+        with Session(get_engine()) as db:
+            try:
+                synchro = synchroniser(db, origine="automatique")
+            except LienInvalide as erreur:
+                return "ok", f"synchronisation non lancée : {erreur}", None
+            db.commit()
+        return ("ok" if synchro.status == "ok" else "erreur"), synchro.message or synchro.status, None
+
+    return _executer_tache("calendrier", tache)
+
+
+def relever_internet() -> int:
+    from sqlalchemy.orm import Session
+
+    from app.services.internet import ReleveImpossible, relever
+
+    def tache():
+        with Session(get_engine()) as db:
+            try:
+                bilan = relever(db)
+            except ReleveImpossible as erreur:
+                return "erreur", f"relevé impossible : {erreur}", None
+            db.commit()
+        return "ok", (f"{bilan['nouveaux']} nouveau(x) rechargement(s), {bilan['total']} au total "
+                      f"({bilan['messages']} message(s) lus)"), bilan
+
+    return _executer_tache("internet", tache)
 
 
 def relancer_compte_rendu(essai: bool) -> int:
@@ -119,24 +165,37 @@ def relancer_compte_rendu(essai: bool) -> int:
 
     from app.services.relances import executer
 
-    with Session(get_engine()) as db:
-        resultat = executer(db, essai=essai)
-        if not essai:
+    if essai:
+        with Session(get_engine()) as db:
+            print(executer(db, essai=True))
+        return 0
+
+    def tache():
+        with Session(get_engine()) as db:
+            resultat = executer(db)
             db.commit()
-    print(f"{datetime.now(UTC):%Y-%m-%d %H:%M} {resultat}")
-    return 1 if "erreur" in resultat.split("\n")[0] else 0
+        return ("erreur" if "erreur" in resultat.split("\n")[0] else "ok"), resultat, None
+
+    return _executer_tache("relance", tache)
 
 
 def detecter_anomalies() -> int:
     from sqlalchemy.orm import Session
 
     from app.services.anomalies import detecter
+    from app.services.taches import notifier_anomalies, verifier_retards
 
-    with Session(get_engine()) as db:
-        bilan = detecter(db)
-        db.commit()
-    print(f"{datetime.now(UTC):%Y-%m-%d %H:%M} anomalies : {bilan}")
-    return 0
+    def tache():
+        with Session(get_engine()) as db:
+            bilan = detecter(db)
+            db.commit()
+            retards = verifier_retards(db)  # contrôle quotidien des autres tâches (sauvegarde comprise)
+        notification = "; ".join(x for x in (notifier_anomalies(bilan["nouvelles_importantes"]), retards) if x)
+        message = (f"{bilan['detectees']} point(s) détecté(s), {bilan['nouvelles']} nouveau(x), "
+                   f"{bilan['rouvertes']} rouvert(s), {bilan['resolues']} résolu(s)")
+        return "ok", message + (f" ; {notification}" if notification else ""), bilan
+
+    return _executer_tache("anomalies", tache)
 
 
 def envoyer_rapport_mensuel(mois: str | None, essai: bool) -> int:
@@ -147,8 +206,23 @@ def envoyer_rapport_mensuel(mois: str | None, essai: bool) -> int:
     from app.services import rapports
 
     annee, numero = (int(mois[:4]), int(mois[5:7])) if mois else rapports.mois_precedent(date.today())
-    with Session(get_engine()) as db:
-        print(f"{datetime.now(UTC):%Y-%m-%d %H:%M} {rapports.envoyer(db, annee, numero, essai=essai)}")
+    if essai:
+        with Session(get_engine()) as db:
+            print(rapports.envoyer(db, annee, numero, essai=True))
+        return 0
+
+    def tache():
+        with Session(get_engine()) as db:
+            resultat = rapports.envoyer(db, annee, numero)
+        return ("erreur" if "non envoyé" in resultat else "ok"), resultat, None
+
+    return _executer_tache("rapport", tache)
+
+
+def signaler_tache(tache: str, statut: str, message: str) -> int:
+    """Pour les tâches lancées hors de l'application (sauvegarde) : inscription au journal et notification."""
+    _journaliser_tache(tache, statut, message, _maintenant())
+    print(f"{_maintenant():%Y-%m-%d %H:%M} {tache} {statut} : {message}")
     return 0
 
 
@@ -165,6 +239,11 @@ def main(argv: list[str] | None = None) -> int:
     dep.add_argument("dossier", help="dossier contenant les justificatifs cités dans le JSON")
     commandes.add_parser("synchroniser-calendrier", help="lire le calendrier Airbnb (export iCal)")
     commandes.add_parser("detecter-anomalies", help="mettre à jour le registre des anomalies")
+    commandes.add_parser("relever-internet", help="relever les rechargements Isocel dans la messagerie (lecture seule)")
+    sig = commandes.add_parser("signaler-tache", help="inscrire le résultat d'une tâche externe (sauvegarde)")
+    sig.add_argument("tache", choices=["sauvegarde"])
+    sig.add_argument("statut", choices=["ok", "erreur"])
+    sig.add_argument("message")
     rap = commandes.add_parser("envoyer-rapport-mensuel", help="envoyer le rapport du mois au propriétaire")
     rap.add_argument("--mois", help="AAAA-MM (par défaut : mois précédent)")
     rap.add_argument("--essai", action="store_true")
@@ -175,6 +254,10 @@ def main(argv: list[str] | None = None) -> int:
         return create_admin(args.username, args.reset_password)
     if args.commande == "detecter-anomalies":
         return detecter_anomalies()
+    if args.commande == "relever-internet":
+        return relever_internet()
+    if args.commande == "signaler-tache":
+        return signaler_tache(args.tache, args.statut, args.message)
     if args.commande == "envoyer-rapport-mensuel":
         return envoyer_rapport_mensuel(args.mois, args.essai)
     if args.commande == "relancer-compte-rendu":
