@@ -72,6 +72,24 @@ def test_tache_en_echec_journalisee_et_signalee_a_cron(db_vide, messagerie, monk
     assert run.status == "erreur" and "base injoignable" in run.message and len(messagerie) == 1
 
 
+def test_synchronisation_calendrier_journalisee(db_vide, messagerie, monkeypatch):
+    """Régression : le résultat de la synchronisation était lu après fermeture de la session (DetachedInstanceError)."""
+    from app.models import CalendarSync
+    from app.services.comptes_rendus import logement
+
+    def synchroniser(db, origine):
+        synchro = CalendarSync(property_id=logement(db).id, status="ok", message="1 événement(s) lus", origin=origine)
+        db.add(synchro)
+        db.flush()
+        return synchro
+    monkeypatch.setattr("app.services.calendrier.synchroniser", synchroniser)
+    assert cli.main(["synchroniser-calendrier"]) == 0
+    with Session(db_vide) as db:
+        run = db.scalar(select(TaskRun))
+    assert (run.task, run.status, run.message) == ("calendrier", "ok", "1 événement(s) lus")
+    assert messagerie == []
+
+
 def test_sauvegarde_en_retard_signalee_par_le_controle_quotidien(db_vide, messagerie):
     """Si la sauvegarde n'a pas pu se signaler (serveur arrêté…), le contrôle de 6 h 30 le remarque."""
     with Session(db_vide) as db:

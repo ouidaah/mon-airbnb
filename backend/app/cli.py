@@ -136,8 +136,9 @@ def synchroniser_calendrier() -> int:
                 synchro = synchroniser(db, origine="automatique")
             except LienInvalide as erreur:
                 return "ok", f"synchronisation non lancée : {erreur}", None
+            statut, message = synchro.status, synchro.message or synchro.status  # lus avant la fermeture de session
             db.commit()
-        return ("ok" if synchro.status == "ok" else "erreur"), synchro.message or synchro.status, None
+        return ("ok" if statut == "ok" else "erreur"), message, None
 
     return _executer_tache("calendrier", tache)
 
