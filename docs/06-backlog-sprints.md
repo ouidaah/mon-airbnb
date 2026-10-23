@@ -212,7 +212,8 @@ Le Sprint 0 est accepté lorsque **tous** les points suivants sont vérifiés et
 
 ## Sprint 7 — Présence (proposé le 23/10/2026, après la recette du Sprint 6)
 Contrôle indépendant de l'occupation réelle : captures du calendrier de la caméra Tapo (palier de l'appartement ; points bleus = jours avec détection, environ 30 jours de recul), puis historique de la serrure Nuki quand elle sera posée.
-- Captures : le 1er (mois écoulé) et le 15 (mois en cours), rappel par e-mail ; lecture automatique des points bleus proposée, corrigée et validée par le propriétaire ; capture conservée comme justificatif.
+- Solution **temporaire** en attendant la serrure Nuki (précision du propriétaire, 23/10/2026) : investissement minimal côté caméra. Captures le 1er (mois écoulé) et le 15 (mois en cours), rappel par e-mail ; jours cochés à la main sur un calendrier à côté de la capture (pas de lecture automatique de l'image) ; capture conservée comme justificatif.
+- Le moteur (périodes, rapprochement, points à vérifier) est indépendant de la source : la Nuki l'alimentera ensuite sans rien refaire ; la saisie caméra pourra alors être abandonnée.
 - Règle : jours avec détection regroupés en périodes (un jour vide toléré au milieu) ; 1 jour = passage, 2 jours = séjour possible, 3 jours et plus = séjour probable.
 - Rapprochement avec les séjours déclarés, les réservations Airbnb, les blocages et les ménages ; points neutres « présence sans séjour déclaré » (important si ≥ 3 jours) et « séjour déclaré sans détection » (à vérifier).
 - Précision du propriétaire (23/10/2026) : les séjours en famille seront **bloqués sur Airbnb** ; une période bloquée sur Airbnb explique donc une présence.
