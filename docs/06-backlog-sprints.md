@@ -209,3 +209,11 @@ Le Sprint 0 est accepté lorsque **tous** les points suivants sont vérifiés et
 9. **Sauvegarde** : une sauvegarde est produite par le cron dans `/apps/mon-airbnb/backups` (D5 : VPS uniquement) ; la commande de rapatriement sur le PC fonctionne ; une restauration complète dans une base temporaire a été **exécutée** et vérifiée (comptage de lignes identique).
 10. **Documentation** : `docs/exploitation.md` permet à une personne tierce de déployer, sauvegarder et restaurer sans aide.
 11. **Aucune modification** du VPS hors de `/apps/mon-airbnb`, du vhost Nginx dédié, de la crontab (ligne ajoutée) et de ce que vous aurez explicitement validé (swap, par exemple).
+
+## Sprint 7 — Présence (proposé le 23/10/2026, après la recette du Sprint 6)
+Contrôle indépendant de l'occupation réelle : captures du calendrier de la caméra Tapo (palier de l'appartement ; points bleus = jours avec détection, environ 30 jours de recul), puis historique de la serrure Nuki quand elle sera posée.
+- Captures : le 1er (mois écoulé) et le 15 (mois en cours), rappel par e-mail ; lecture automatique des points bleus proposée, corrigée et validée par le propriétaire ; capture conservée comme justificatif.
+- Règle : jours avec détection regroupés en périodes (un jour vide toléré au milieu) ; 1 jour = passage, 2 jours = séjour possible, 3 jours et plus = séjour probable.
+- Rapprochement avec les séjours déclarés, les réservations Airbnb, les blocages et les ménages ; points neutres « présence sans séjour déclaré » (important si ≥ 3 jours) et « séjour déclaré sans détection » (à vérifier).
+- Précision du propriétaire (23/10/2026) : les séjours en famille seront **bloqués sur Airbnb** ; une période bloquée sur Airbnb explique donc une présence.
+- Déjà relevé sur les captures du 23/10 : présences du 24/09 au 06/10 et du 17 au 21/10, sans réservation Airbnb connue ; à confronter au compte rendu n°11 (attendu).
