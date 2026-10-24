@@ -2,7 +2,7 @@
 
 Statut : **Sprints 0 à 7 validés** (23/10/2026) ; application en exploitation. Recette : [docs/12-recette.md](docs/12-recette.md).
 
-À venir (non planifié) : intégration de la serrure Nuki (historique officiel, quand elle sera posée) ; OCR des factures (D19, quand la conciergerie les transmettra).
+À venir : **intégration de la serrure Nuki** — commandée le 24/10/2026, à intégrer après livraison et installation (le moteur de présence accepte déjà une source « nuki ») ; OCR des factures (D19, quand la conciergerie les transmettra).
 
 ## Bilan du Sprint 7 — Présence (23/10/2026, validé)
 
