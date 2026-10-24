@@ -244,3 +244,27 @@ Contrôle indépendant de l'occupation réelle : captures du calendrier de la ca
 6. Le moteur accepte une seconde source : un test avec une source « nuki » simulée donne les mêmes périodes.
 7. Écrans lisibles sur iPhone (parcours Playwright ajouté).
 
+
+## Sprint 8 — Réception des comptes rendus par e-mail (proposé le 24/10/2026)
+
+Constat (messagerie du propriétaire, lecture seule) : les comptes rendus arrivent de l'adresse de la conciergerie avec des objets « Point N », « Point 1 Zogbo », « Point Zogbo », pièce jointe PDF ou zip ; dernier reçu le 03/10/2026 (comptes rendus jusqu'au n°10) ; aucun envoi depuis.
+
+| Lot | Contenu |
+|---|---|
+| 8a — Relevé | Chaque matin, avec le relevé Isocel (même accès IMAP en lecture seule) : messages de l'adresse de la conciergerie, authentifiés par Gmail ; rien n'est modifié ni marqué « lu » |
+| 8b — Courrier de la conciergerie | Écran listant les messages reçus (date, objet, pièces jointes) ; pièces jointes conservées comme justificatifs « rapport de la conciergerie » (zip décompressé de façon sûre : PDF, Word, Excel, images seulement, tailles limitées) ; reprise des messages déjà reçus (Points 1 à 6, Point 1 Zogbo, Point Zogbo) |
+| 8c — Notification et relance | E-mail au propriétaire : « compte rendu reçu le …, à saisir » ; la relance automatique s'arrête dès réception |
+| 8d — Rattachement | Lors de la saisie d'un compte rendu, choix du message d'origine : ses pièces jointes deviennent les justificatifs du compte rendu |
+
+**Décisions à valider**
+- **D25 — Expéditeur surveillé** : l'adresse de la conciergerie déjà configurée pour les relances ; messages authentifiés uniquement.
+- **D26 — Compte rendu reçu** : message de la conciergerie avec pièce jointe (PDF, Word, Excel, image ou zip). Sans pièce jointe : « message de la conciergerie », notifié, sans arrêter la relance. *Recommandé.*
+- **D27 — Relance** : suspendue dès qu'un compte rendu est reçu après la fin de la dernière période, même avant sa saisie ; une nouvelle échéance repart de la période suivante. *Recommandé.*
+- **D28 — Contenu** : les montants ne sont pas lus automatiquement (OCR reporté, D19) ; la saisie reste faite par le propriétaire (ou avec l'aide de Claude), le document d'origine restant joint. *Recommandé.*
+
+**Critères d'acceptation**
+1. La reprise retrouve les 8 messages déjà reçus (Points 1 à 6, Point 1 Zogbo, Point Zogbo) et leurs pièces jointes ; rejouée, sans doublon.
+2. Un nouveau message de la conciergerie avec pièce jointe déclenche la notification et suspend la relance (test) ; un faux expéditeur ou un message non authentifié est ignoré (test).
+3. Lecture seule de la messagerie vérifiée (test, et message non lu resté non lu en production).
+4. Un zip contenant un fichier non autorisé ou trop volumineux est refusé sans rien enregistrer d'autre que le signalement (test).
+5. Écran lisible sur iPhone (parcours Playwright).
