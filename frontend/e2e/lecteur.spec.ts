@@ -1,27 +1,11 @@
 // Sprint 9 : parcours d'un cabinet en lecture seule, sur iPhone (WebKit), contre la vraie API.
-import { createHmac } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 
 const MOT_DE_PASSE = process.env.E2E_MOT_DE_PASSE ?? "";
-// Clé du compte lecteur de test : même texte que CLE_TOTP_LECTEUR dans backend/tests/preparer_e2e.py
-const CLE_TOTP = Buffer.from("cle-totp-cabinet-e2e");
-
-/** Code TOTP (RFC 6238 : 6 chiffres, 30 s, SHA-1), comme l'application Authenticator du cabinet. */
-function codeTotp(cle: Buffer, decalage = 0): string {
-  const compteur = Buffer.alloc(8);
-  compteur.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + decalage));
-  const h = createHmac("sha1", cle).update(compteur).digest();
-  const valeur = h.readUInt32BE(h[h.length - 1] & 0x0f) & 0x7fffffff;
-  return String(valeur % 1_000_000).padStart(6, "0");
-}
-
 async function seConnecterCommeCabinet(page: Page) {
   await page.goto("/");
   await page.getByLabel("Identifiant").fill("cabinet");
   await page.getByLabel("Mot de passe").fill(MOT_DE_PASSE);
-  await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("alert")).toContainText("code à 6 chiffres");
-  await page.getByLabel("Code à 6 chiffres").fill(codeTotp(CLE_TOTP));
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("status")).toContainText("Accès en lecture seule — Cabinet de test");
 }

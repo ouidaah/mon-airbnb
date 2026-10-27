@@ -16,7 +16,7 @@ type Compte = {
   derniere_connexion: string | null;
   cree_le: string;
 };
-type Identifiants = { compte: Compte; mot_de_passe: string; cle_totp: string; lien_totp: string };
+type Identifiants = { compte: Compte; mot_de_passe: string };
 
 function dansJours(jours: number): string {
   const d = new Date();
@@ -31,23 +31,17 @@ function AfficheUneFois({ id, onFerme }: { id: Identifiants; onFerme: () => void
     <section className="carte carte-alerte" aria-label="Identifiants du cabinet">
       <h2>Accès créé pour {id.compte.username}</h2>
       <p className="alerte">
-        Notez ces informations maintenant : elles ne seront plus jamais affichées. Transmettez le mot de passe et la
-        clé par deux moyens différents (par exemple l'un par e-mail, l'autre par téléphone).
+        Notez ce mot de passe maintenant : il ne sera plus jamais affiché. Transmettez-le au cabinet séparément de
+        l'identifiant (par exemple l'un par e-mail, l'autre par téléphone).
       </p>
       <dl className="details details-empilees">
         <dt>Adresse</dt><dd>{window.location.origin}</dd>
         <dt>Identifiant</dt><dd><code>{id.compte.username}</code></dd>
         <dt>Mot de passe</dt>
         <dd><code>{id.mot_de_passe}</code> <button className="secondaire" onClick={() => copier(id.mot_de_passe)}>Copier</button></dd>
-        <dt>Clé de double authentification</dt>
-        <dd><code className="cle">{id.cle_totp}</code> <button className="secondaire" onClick={() => copier(id.cle_totp)}>Copier</button></dd>
         <dt>Valable jusqu'au</dt><dd>{formaterDate(id.compte.dernier_jour)} inclus</dd>
       </dl>
-      <p className="discret">
-        Le cabinet ajoute la clé dans une application d'authentification (Google Authenticator, Microsoft
-        Authenticator…) : « Ajouter un compte » → « Saisir une clé ». L'application lui donnera un code à 6 chiffres à
-        chaque connexion. Il pourra ensuite changer son mot de passe dans « Plus ».
-      </p>
+      <p className="discret">Le cabinet pourra ensuite changer son mot de passe dans « Plus ».</p>
       <button onClick={onFerme}>J'ai noté ces informations</button>
     </section>
   );

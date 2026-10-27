@@ -1,7 +1,7 @@
 """Écran « Accès du cabinet » (Sprint 9) : comptes lecteurs gérés par le propriétaire depuis l'interface.
 
 Créer ou prolonger un accès redemande le mot de passe du propriétaire (une session laissée ouverte ne suffit pas)
-et chaque création lui est notifiée par e-mail. Le mot de passe et la clé du cabinet ne sont affichés qu'une fois.
+et chaque création lui est notifiée par e-mail. Le mot de passe du cabinet n'est affiché qu'une fois.
 """
 
 from datetime import date
@@ -11,7 +11,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.deps import Contexte, contexte
-from app.core import totp
 from app.core.security import verifier
 from app.models import AppUser
 from app.services import comptes
@@ -76,19 +75,17 @@ def creer(donnees: NouveauLecteurIn, ctx: Contexte = Depends(contexte)):
     _confirmer(ctx, donnees.mot_de_passe)
     mot_de_passe = comptes.generer_mot_de_passe()
     try:
-        nouveau = comptes.creer_lecteur(ctx.db, donnees.username, mot_de_passe, donnees.dernier_jour,
-                                        donnees.organisation, **ctx.journal())
+        user = comptes.creer_lecteur(ctx.db, donnees.username, mot_de_passe, donnees.dernier_jour,
+                                     donnees.organisation, **ctx.journal())
     except comptes.CompteRefuse as refus:
         raise HTTPException(422, str(refus)) from None
     ctx.db.commit()
-    user = nouveau.user
     notifier(f"Accès en lecture seule créé : {user.username}",
              f"Un accès en lecture seule a été créé depuis l'application pour « {user.username} »"
              f"{f' ({user.organisation})' if user.organisation else ''}, valable jusqu'au "
              f"{donnees.dernier_jour:%d/%m/%Y} inclus.\n\nSi vous n'êtes pas à l'origine de cette création, "
              "révoquez ce compte dans Plus → Accès du cabinet et changez votre mot de passe.")
-    return {"compte": _compte(user), "mot_de_passe": mot_de_passe, "cle_totp": nouveau.secret_totp,
-            "lien_totp": totp.lien_application(nouveau.secret_totp, user.username)}
+    return {"compte": _compte(user), "mot_de_passe": mot_de_passe}
 
 
 @router.post("/comptes/lecteurs/{user_id}/prolonger")

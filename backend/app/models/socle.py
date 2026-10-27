@@ -64,11 +64,9 @@ class AppUser(Base):
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    # Sprint 9 : « proprietaire » (tous les droits) ou « lecteur » (cabinet : lecture seule, expiration, TOTP)
+    # Sprint 9 : « proprietaire » (tous les droits) ou « lecteur » (cabinet : lecture seule, avec expiration)
     role: Mapped[str] = mapped_column(String(12), server_default="proprietaire")
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    totp_secret_chiffre: Mapped[str | None] = mapped_column(Text)  # secret : jamais renvoyé par l'API
-    totp_last_step: Mapped[int | None] = mapped_column(BigInteger)
     organisation: Mapped[str | None] = mapped_column(String(120))
 
     @property

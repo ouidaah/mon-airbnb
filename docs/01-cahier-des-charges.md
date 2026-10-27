@@ -2,7 +2,7 @@
 
 ## 1.1 Périmètre et acteurs
 
-- **Utilisateur unique** : le propriétaire. Il n'y a ni inscription, ni rôles multiples, ni accès conciergerie dans la v1. *Complément du 27/10/2026 (Sprint 9) : comptes en lecture seule pour un cabinet d'audit ou comptable, créés en ligne de commande, avec expiration et double authentification ; toujours aucun accès pour la conciergerie.*
+- **Utilisateur unique** : le propriétaire. Il n'y a ni inscription, ni rôles multiples, ni accès conciergerie dans la v1. *Complément du 27/10/2026 (Sprint 9) : comptes en lecture seule pour un cabinet d'audit ou comptable, créés depuis l'écran « Accès du cabinet » (ou en ligne de commande), avec expiration, sans double authentification ; toujours aucun accès pour la conciergerie.*
 - **Un logement** au Bénin. Le modèle accepte plusieurs logements (`property_id` partout) sans que l'interface en dépende : extension gratuite si un second bien arrive.
 - **Devise de référence** : XOF (franc CFA BCEAO, 0 décimale). Les autres devises (EUR notamment) sont stockées telles quelles et ne sont jamais converties implicitement.
 - **Hors périmètre v1** : comptabilité ou fiscalité certifiée, déclarations fiscales (Bénin ou France), scraping Airbnb, accès de la conciergerie, application mobile native (une PWA responsive suffit sur iPhone).

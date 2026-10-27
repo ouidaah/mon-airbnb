@@ -33,14 +33,12 @@ const SOLDE = {
   plus_ancienne_part_non_versee: "2025-11-05",
 };
 
-test("le code à 6 chiffres est demandé seulement quand l'API l'exige, sans effacer le mot de passe", async () => {
+test("connexion d'un cabinet : identifiant et mot de passe suffisent, bandeau de lecture seule", async () => {
   const corps: unknown[] = [];
   simulerApi({
     "GET /api/auth/session": { status: 401 },
     "POST /api/auth/login": (init) => {
-      const envoye = JSON.parse(String(init?.body));
-      corps.push(envoye);
-      if (!envoye.code) return { status: 401, corps: { detail: { code_requis: true, message: "Saisissez le code à 6 chiffres de votre application d'authentification." } } };
+      corps.push(JSON.parse(String(init?.body)));
       return { status: 200, corps: LECTEUR };
     },
     "GET /api/conciergerie/solde": { status: 200, corps: SOLDE },
@@ -48,16 +46,11 @@ test("le code à 6 chiffres est demandé seulement quand l'API l'exige, sans eff
     "GET /api/depenses": { status: 200, corps: { depenses: [], total_par_devise: {}, nombre: 0 } },
   });
   render(<App />);
-  expect(screen.queryByLabelText("Code à 6 chiffres")).toBeNull();
   await userEvent.type(await screen.findByLabelText("Identifiant"), "cabinet");
   await userEvent.type(screen.getByLabelText("Mot de passe"), "Mot-de-passe-cabinet-2026");
   await userEvent.click(screen.getByRole("button", { name: "Se connecter" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Saisissez le code à 6 chiffres");
-  expect(screen.getByLabelText("Mot de passe")).toHaveValue("Mot-de-passe-cabinet-2026");
-  await userEvent.type(screen.getByLabelText(/Code à 6 chiffres/), "123456");
-  await userEvent.click(screen.getByRole("button", { name: "Se connecter" }));
   expect(await screen.findByRole("status")).toHaveTextContent("Accès en lecture seule — Cabinet X, jusqu'au 31/01/2027");
-  expect(corps[1]).toEqual({ username: "cabinet", password: "Mot-de-passe-cabinet-2026", code: "123456" });
+  expect(corps).toEqual([{ username: "cabinet", password: "Mot-de-passe-cabinet-2026" }]);
 });
 
 test("en lecture seule, les actions de saisie et les pages privées sont masquées", async () => {

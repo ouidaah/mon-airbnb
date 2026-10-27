@@ -98,7 +98,6 @@ def creer_lecteur(username: str, expire: str, organisation: str | None) -> int:
     """Compte en lecture seule (cabinet d'audit ou comptable). Aussi possible depuis l'écran « Accès du cabinet »."""
     from sqlalchemy.orm import Session
 
-    from app.core import totp
     from app.services import comptes
 
     dernier = _date(expire)
@@ -112,18 +111,12 @@ def creer_lecteur(username: str, expire: str, organisation: str | None) -> int:
             mot_de_passe = _saisir_mot_de_passe(username.strip().lower())
             if mot_de_passe is None:
                 return 1
-            nouveau = comptes.creer_lecteur(db, username, mot_de_passe, dernier, organisation)
+            nom = comptes.creer_lecteur(db, username, mot_de_passe, dernier, organisation).username
         except comptes.CompteRefuse as refus:
             print(refus, file=sys.stderr)
             return 1
-        nom = nouveau.user.username
         db.commit()
-    print(f"Compte lecteur « {nom} » créé, valable jusqu'au {dernier:%d/%m/%Y} inclus.\n")
-    print("Double authentification : à ajouter dans l'application Authenticator du cabinet")
-    print(f"  clé (saisie manuelle) : {nouveau.secret_totp}")
-    print(f"  ou lien (QR code)     : {totp.lien_application(nouveau.secret_totp, nom)}\n")
-    print("Transmettez le mot de passe et la clé par deux canaux différents (ex. : e-mail et téléphone).")
-    print("Cette clé ne sera plus affichée.")
+    print(f"Compte lecteur « {nom} » créé, valable jusqu'au {dernier:%d/%m/%Y} inclus.")
     return 0
 
 

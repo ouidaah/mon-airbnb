@@ -24,7 +24,7 @@ test("création d'un accès : mot de passe redemandé, identifiants affichés un
     if (init?.method === "POST" && url === "/api/comptes/lecteurs") {
       if (corps.mot_de_passe !== "Mon-mot-de-passe-2026") return repondre(400, { detail: "Votre mot de passe est incorrect." });
       comptes = [COMPTE];
-      return repondre(201, { compte: COMPTE, mot_de_passe: "Kp7mq-xR4tz-9wQcE-hn3Ub", cle_totp: "KRSXG5CTMVRXEZLU", lien_totp: "otpauth://totp/x" });
+      return repondre(201, { compte: COMPTE, mot_de_passe: "Kp7mq-xR4tz-9wQcE-hn3Ub" });
     }
     if (init?.method === "POST" && url.endsWith("/revoquer")) {
       comptes = [{ ...COMPTE, actif: false, revoque: true }];
@@ -47,8 +47,8 @@ test("création d'un accès : mot de passe redemandé, identifiants affichés un
   await userEvent.click(screen.getByRole("button", { name: "Créer l'accès" }));
   const encadre = await screen.findByRole("region", { name: "Identifiants du cabinet" });
   expect(encadre).toHaveTextContent("Kp7mq-xR4tz-9wQcE-hn3Ub");
-  expect(encadre).toHaveTextContent("KRSXG5CTMVRXEZLU");
-  expect(encadre).toHaveTextContent("ne seront plus jamais affichées");
+  expect(encadre).toHaveTextContent("ne sera plus jamais affiché");
+  expect(encadre).not.toHaveTextContent("double authentification");
   await userEvent.click(screen.getByRole("button", { name: "J'ai noté ces informations" }));
   expect(screen.queryByText("Kp7mq-xR4tz-9wQcE-hn3Ub")).toBeNull();
 

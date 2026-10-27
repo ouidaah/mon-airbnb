@@ -277,14 +277,14 @@ Besoin : donner à un cabinet un accès en consultation, sans aucune possibilit�
 |---|---|
 | 9a — Rôle | Rôle `lecteur` à côté du `proprietaire` (migration 0012). Contrôle central côté serveur (`api/deps.py`) : toute requête de modification d'un lecteur est refusée (403) et journalisée (`lecteur_refus`), sauf déconnexion et changement de son propre mot de passe |
 | 9b — Données privées (D29) | Masquées au lecteur : présence (écrans, captures, points du calendrier), relevé internet (écran, export), santé, réglage du calendrier Airbnb ; les anomalies « présence » et « internet » sont retirées de la liste, de l'export et du rapport mensuel |
-| 9c — Comptes | **Écran « Plus → Accès du cabinet »** (demandé le 27/10/2026) : créer, prolonger, révoquer. Créer ou prolonger redemande le mot de passe du propriétaire ; mot de passe du cabinet et clé générés, affichés une seule fois ; e-mail au propriétaire à chaque création ; révocation immédiate (sessions fermées). Expiration obligatoire, un an au plus. Mêmes opérations en ligne de commande (`creer-lecteur`, `prolonger-lecteur`, `revoquer-lecteur`, `lister-comptes`) |
-| 9d — Double authentification (D31) | Code TOTP à 6 chiffres exigé à chaque connexion d'un lecteur (application Authenticator) ; secret chiffré en base, jamais renvoyé ; un code ne sert qu'une fois. Le compte du propriétaire reste sans TOTP (D8) |
+| 9c — Comptes | **Écran « Plus → Accès du cabinet »** (demandé le 27/10/2026) : créer, prolonger, révoquer. Créer ou prolonger redemande le mot de passe du propriétaire ; mot de passe du cabinet généré, affiché une seule fois ; e-mail au propriétaire à chaque création ; révocation immédiate (sessions fermées). Expiration obligatoire, un an au plus. Mêmes opérations en ligne de commande (`creer-lecteur`, `prolonger-lecteur`, `revoquer-lecteur`, `lister-comptes`) |
+| 9d — Double authentification | ~~Code TOTP à 6 chiffres exigé à chaque connexion d'un lecteur~~ : **retirée le 27/10/2026** à la demande du propriétaire (migration 0013 : clé et colonnes supprimées). Le cabinet se connecte avec son identifiant et son mot de passe (généré, ≈ 115 bits) |
 | 9e — Écran | Bandeau « Accès en lecture seule — cabinet, jusqu'au … » ; boutons de saisie, d'import, d'annulation, de blocage et de message masqués ; pages privées renvoyées vers l'accueil |
 
 **Décisions (validées le 27/10/2026)**
 - **D29 — Périmètre** : le cabinet voit comptes rendus, séjours, dépenses et justificatifs, loyer, contrat, régularisation, points à vérifier, tableau de bord, rapport mensuel et exports ; la présence et le relevé internet restent privés.
 - **D30 — Exports** : autorisés (CSV, Excel, PDF), chaque téléchargement est journalisé avec le compte du cabinet.
-- **D31 — Double authentification** : obligatoire pour les lecteurs.
+- **D31 — Double authentification** : ~~obligatoire pour les lecteurs~~ **retirée le 27/10/2026** (décision du propriétaire). Risque accepté : le mot de passe seul suffit à consulter les données ; s'il fuit, l'accès est ouvert jusqu'à sa révocation. Compensations : mot de passe généré et long, blocage après 5 échecs, expiration, journal des accès, révocation immédiate, e-mail à chaque création.
 - **D32 — Durée** : accès limité à la mission (date d'expiration obligatoire, un an au plus), prolongeable.
 
 **Critères d'acceptation**

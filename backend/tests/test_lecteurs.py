@@ -1,6 +1,6 @@
-"""Sprint 9 : comptes en lecture seule pour un cabinet d'audit ou comptable (D29 à D32)."""
+"""Sprint 9 : comptes en lecture seule pour un cabinet d'audit ou comptable (D29 à D32, sans double
+authentification depuis le 27/10/2026)."""
 
-import base64
 import re
 from datetime import UTC, datetime, timedelta
 
@@ -10,41 +10,23 @@ from sqlalchemy.exc import IntegrityError
 
 from app import cli
 from app.api.deps import ECRITURES_PERMISES_LECTEUR
-from app.core import totp
 from app.main import ROUTES_PUBLIQUES, app
 from tests.conftest import MOT_DE_PASSE, besoin_db
-
-SECRET = base64.b32encode(b"cle-totp-des-tests-1").decode()  # clé TOTP de test, dérivée d'un texte connu
-
-
-def test_totp_vecteur_de_la_rfc_6238():
-    secret = base64.b32encode(b"12345678901234567890").decode()
-    assert totp.code(secret, totp.pas_courant(59)) == "287082"  # 94287082 sur 8 chiffres
-    assert totp.code(secret, totp.pas_courant(1111111109)) == "081804"
-    assert totp.verifier(secret, "287 082", None, instant=59 + 30) == 1  # un pas de retard toléré
-    assert totp.verifier(secret, "287082", 1, instant=59) is None  # code déjà utilisé
-    assert totp.verifier(secret, "287082", None, instant=59 + 90) is None  # trop ancien
-    assert totp.lien_application(secret, "cabinet-x").startswith("otpauth://totp/Mon%20Airbnb:cabinet-x?secret=")
-
-
-def _code(decalage_pas: int = 0) -> str:
-    return totp.code(SECRET, totp.pas_courant() + decalage_pas)
 
 
 @pytest.fixture
 def lecteur(db_vide):
     from app.core.security import hacher
     with db_vide.begin() as c:
-        c.execute(text("INSERT INTO app_user (username, password_hash, role, expires_at, totp_secret_chiffre, "
-                       "organisation) VALUES ('cabinet', :h, 'lecteur', :fin, :s, 'Cabinet Test')"),
-                  {"h": hacher(MOT_DE_PASSE), "fin": datetime.now(UTC) + timedelta(days=90),
-                   "s": totp.chiffrer(SECRET)})
+        c.execute(text("INSERT INTO app_user (username, password_hash, role, expires_at, organisation) "
+                       "VALUES ('cabinet', :h, 'lecteur', :fin, 'Cabinet Test')"),
+                  {"h": hacher(MOT_DE_PASSE), "fin": datetime.now(UTC) + timedelta(days=90)})
     return "cabinet"
 
 
 @pytest.fixture
 def client_lecteur(client, lecteur):
-    reponse = client.post("/api/auth/login", json={"username": lecteur, "password": MOT_DE_PASSE, "code": _code()})
+    reponse = client.post("/api/auth/login", json={"username": lecteur, "password": MOT_DE_PASSE})
     assert reponse.status_code == 200, reponse.text
     assert (reponse.json()["role"], reponse.json()["organisation"]) == ("lecteur", "Cabinet Test")
     client.headers["X-CSRF-Token"] = reponse.json()["csrf_token"]
@@ -122,25 +104,15 @@ def test_proprietaire_inchange(connecte_proprietaire):
 
 
 @besoin_db
-def test_double_authentification_exigee(client, lecteur, db_vide):
-    sans_code = client.post("/api/auth/login", json={"username": lecteur, "password": MOT_DE_PASSE})
-    assert sans_code.status_code == 401 and sans_code.json()["detail"]["code_requis"] is True
-    faux = client.post("/api/auth/login", json={"username": lecteur, "password": MOT_DE_PASSE, "code": "000000"})
-    assert faux.status_code == 401 and faux.json()["detail"]["message"] == "Code incorrect ou expiré."
-    code = _code()
-    assert client.post("/api/auth/login", json={"username": lecteur, "password": MOT_DE_PASSE,
-                                                "code": code}).status_code == 200
-    # Le même code ne sert pas deux fois (rejeu)
-    assert client.post("/api/auth/login", json={"username": lecteur, "password": MOT_DE_PASSE,
-                                                "code": code}).status_code == 401
-    # Un mauvais mot de passe reste un échec ordinaire, sans révéler l'existence d'un code
-    mauvais = client.post("/api/auth/login", json={"username": lecteur, "password": "mauvais", "code": _code(1)})
-    assert mauvais.json()["detail"] == "Identifiant ou mot de passe incorrect."
+def test_connexion_par_mot_de_passe_seul(client, lecteur, db_vide):
+    mauvais = client.post("/api/auth/login", json={"username": lecteur, "password": "mauvais"})
+    assert mauvais.status_code == 401 and mauvais.json()["detail"] == "Identifiant ou mot de passe incorrect."
+    reponse = client.post("/api/auth/login", json={"username": lecteur, "password": MOT_DE_PASSE})
+    assert reponse.status_code == 200 and reponse.json()["role"] == "lecteur"
     with db_vide.connect() as c:
-        assert c.execute(text("SELECT totp_secret_chiffre <> :s FROM app_user WHERE username = 'cabinet'"),
-                         {"s": SECRET}).scalar()
-        journal = c.execute(text("SELECT coalesce(string_agg(before::text || after::text, ''), '') FROM audit_log"))
-        assert SECRET not in journal.scalar()
+        colonnes = set(c.execute(text("SELECT column_name FROM information_schema.columns "
+                                      "WHERE table_name = 'app_user'")).scalars())
+    assert not {"totp_secret_chiffre", "totp_last_step"} & colonnes
 
 
 @besoin_db
@@ -149,14 +121,13 @@ def test_acces_expire_ou_revoque(client_lecteur, db_vide, monkeypatch, capsys):
     with db_vide.begin() as c:
         c.execute(text("UPDATE app_user SET expires_at = now() - interval '1 minute' WHERE role = 'lecteur'"))
     assert client_lecteur.get("/api/tableau-de-bord").status_code == 401  # session en cours coupée
-    reponse = client_lecteur.post("/api/auth/login", json={"username": "cabinet", "password": MOT_DE_PASSE,
-                                                           "code": _code()})
+    reponse = client_lecteur.post("/api/auth/login", json={"username": "cabinet", "password": MOT_DE_PASSE})
     assert reponse.status_code == 401 and "expiré" in reponse.json()["detail"]
 
     assert cli.main(["prolonger-lecteur", "--username", "cabinet",
                      "--expire", f"{datetime.now(UTC) + timedelta(days=30):%Y-%m-%d}"]) == 0
-    assert client_lecteur.post("/api/auth/login", json={"username": "cabinet", "password": MOT_DE_PASSE,
-                                                        "code": _code(1)}).status_code == 200
+    assert client_lecteur.post("/api/auth/login", json={"username": "cabinet",
+                                                        "password": MOT_DE_PASSE}).status_code == 200
     assert cli.main(["revoquer-lecteur", "--username", "cabinet"]) == 0
     assert client_lecteur.get("/api/tableau-de-bord").status_code == 401
     assert "révoqué" in capsys.readouterr().out
@@ -171,18 +142,15 @@ def test_creation_en_ligne_de_commande(db_vide, admin, monkeypatch, capsys):
     monkeypatch.setattr(cli.getpass, "getpass", lambda invite="": file.pop(0))
     fin = f"{datetime.now(UTC) + timedelta(days=60):%Y-%m-%d}"
     assert cli.main(["creer-lecteur", "--username", "Cabinet-X", "--expire", fin, "--organisation", "Cabinet X"]) == 0
-    sortie = capsys.readouterr().out
-    secret = re.search(r"clé \(saisie manuelle\) : ([A-Z2-7]+)", sortie).group(1)
-    assert "otpauth://totp/" in sortie
+    assert "créé, valable jusqu'au" in capsys.readouterr().out
     with db_vide.connect() as c:
         compte = c.execute(text("SELECT role, organisation FROM app_user WHERE username = 'cabinet-x'")).one()
     assert tuple(compte) == ("lecteur", "Cabinet X")
 
     from fastapi.testclient import TestClient
     client = TestClient(app)
-    code = totp.code(secret, totp.pas_courant())
-    assert client.post("/api/auth/login", json={"username": "cabinet-x", "password": "Mot-de-passe-cabinet-2026",
-                                                "code": code}).status_code == 200
+    assert client.post("/api/auth/login", json={"username": "cabinet-x",
+                                                "password": "Mot-de-passe-cabinet-2026"}).status_code == 200
 
     # Le compte propriétaire existe déjà : create-admin reste refusé ; un lecteur ne le bloque pas
     assert cli.main(["create-admin", "--username", "autre"]) == 1
@@ -196,7 +164,7 @@ def test_creation_en_ligne_de_commande(db_vide, admin, monkeypatch, capsys):
 
 
 @besoin_db
-def test_base_refuse_un_lecteur_sans_expiration_ni_code(db_vide):
+def test_base_refuse_un_lecteur_sans_expiration(db_vide):
     with pytest.raises(IntegrityError), db_vide.begin() as c:
         c.execute(text("INSERT INTO app_user (username, password_hash, role) VALUES ('x', 'h', 'lecteur')"))
 
@@ -229,15 +197,14 @@ def test_gestion_des_acces_depuis_l_interface(connecte, db_vide, monkeypatch):
     assert reponse.status_code == 201, reponse.text
     cree = reponse.json()
     assert cree["compte"]["username"] == "cabinet-y" and cree["compte"]["dernier_jour"] == dans_90_jours
-    assert len(cree["mot_de_passe"]) == 23 and cree["lien_totp"].startswith("otpauth://totp/")
+    assert len(cree["mot_de_passe"]) == 23 and set(cree) == {"compte", "mot_de_passe"}
     assert notifications == ["Accès en lecture seule créé : cabinet-y"]
-    # Affichés une seule fois : la liste ne renvoie ni mot de passe ni clé
+    # Affiché une seule fois : la liste ne renvoie pas le mot de passe
     liste = connecte.get("/api/comptes/lecteurs").json()
-    assert [c["username"] for c in liste] == ["cabinet-y"] and "cle_totp" not in liste[0]
+    assert [c["username"] for c in liste] == ["cabinet-y"] and "mot_de_passe" not in liste[0]
 
     cabinet = TestClient(app)
-    connexion = cabinet.post("/api/auth/login", json={"username": "cabinet-y", "password": cree["mot_de_passe"],
-                                                      "code": totp.code(cree["cle_totp"], totp.pas_courant())})
+    connexion = cabinet.post("/api/auth/login", json={"username": "cabinet-y", "password": cree["mot_de_passe"]})
     assert connexion.status_code == 200 and connexion.json()["role"] == "lecteur"
     cabinet.headers["X-CSRF-Token"] = connexion.json()["csrf_token"]
     assert cabinet.get("/api/comptes-rendus").status_code == 200

@@ -9,7 +9,6 @@ from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Session
 
 from app.api.deps import Contexte, adresse_ip, contexte
-from app.core import totp
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.security import empreinte, hacher, nouveau_jeton, probleme_mot_de_passe, verifier
@@ -25,7 +24,6 @@ PALIERS_BLOCAGE_MINUTES = (1, 5, 15)  # au 5e échec, puis au 6e, puis à partir
 class Identifiants(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=200)
-    code: str | None = Field(default=None, max_length=12)  # double authentification (comptes lecteurs)
 
 
 class SessionOut(BaseModel):
@@ -102,19 +100,6 @@ def login(identifiants: Identifiants, request: Request, response: Response, db: 
         journaliser(db, "connexion_compte_expire", user_id=user.id, ip=ip, entite=user)
         db.commit()
         raise HTTPException(401, "Cet accès a expiré. Contactez le propriétaire pour le prolonger.")
-    if user.totp_secret_chiffre:
-        if not identifiants.code:
-            # Mot de passe correct : on demande le code sans compter d'échec (l'écran affiche le champ)
-            raise HTTPException(401, {"code_requis": True, "message": "Saisissez le code à 6 chiffres de "
-                                                                       "votre application d'authentification."})
-        secret = totp.dechiffrer(user.totp_secret_chiffre)
-        pas = totp.verifier(secret, identifiants.code, user.totp_last_step) if secret else None
-        if pas is None:
-            db.add(LoginAttempt(username=username, ip=ip, succeeded=False))
-            journaliser(db, "connexion_echec_code", user_id=user.id, ip=ip, entite=user)
-            db.commit()
-            raise HTTPException(401, {"code_requis": True, "message": "Code incorrect ou expiré."})
-        user.totp_last_step = pas
 
     jeton, csrf = nouveau_jeton(), nouveau_jeton()
     db.add(UserSession(user_id=user.id, token_hash=empreinte(jeton), csrf_token=csrf, ip=ip,

@@ -10,7 +10,6 @@ export class ErreurApi extends Error {
   constructor(
     public statut: number,
     message: string,
-    public detail: unknown = null,
   ) {
     super(message);
   }
@@ -20,7 +19,6 @@ type Options = { methode?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; corps?: 
 
 function messageErreur(detail: unknown, statut: number): string {
   if (typeof detail === "string") return detail;
-  if (detail && typeof detail === "object" && "message" in detail) return String((detail as { message: unknown }).message);
   if (Array.isArray(detail)) {
     return detail
       .map((e: { loc?: (string | number)[]; msg?: string }) => {
@@ -52,7 +50,7 @@ export async function api<T>(chemin: string, { methode = "GET", corps, formulair
     } catch {
       /* réponse sans JSON */
     }
-    throw new ErreurApi(reponse.status, messageErreur(detail, reponse.status), detail);
+    throw new ErreurApi(reponse.status, messageErreur(detail, reponse.status));
   }
   if (reponse.status === 204) return undefined as T;
   return (await reponse.json()) as T;
