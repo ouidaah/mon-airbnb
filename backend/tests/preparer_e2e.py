@@ -5,6 +5,7 @@
 Destructif : à n'utiliser que sur une base dédiée aux tests (le nom de la base doit contenir « e2e » ou « test »).
 """
 
+import base64
 import os
 import sys
 from datetime import UTC, datetime, timedelta
@@ -17,7 +18,8 @@ from sqlalchemy.orm import Session
 from tests.conftest import alembic_config
 
 DONNEES = Path(__file__).parent / "data"
-SECRET_TOTP_LECTEUR = "KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU"  # noqa: S105 - base de test uniquement
+# Clé TOTP du compte lecteur de test, dérivée d'un texte connu de frontend/e2e/lecteur.spec.ts (base de test uniquement)
+CLE_TOTP_LECTEUR = b"cle-totp-cabinet-e2e"
 
 
 def main() -> int:
@@ -39,7 +41,7 @@ def main() -> int:
         # Compte lecteur du parcours « cabinet » (Sprint 9) : secret TOTP de test, connu de frontend/e2e/lecteur.spec.ts
         db.add(AppUser(username="cabinet", password_hash=hacher(os.environ["E2E_MOT_DE_PASSE"]), role="lecteur",
                        organisation="Cabinet de test", expires_at=datetime.now(UTC) + timedelta(days=30),
-                       totp_secret_chiffre=totp.chiffrer(SECRET_TOTP_LECTEUR)))
+                       totp_secret_chiffre=totp.chiffrer(base64.b32encode(CLE_TOTP_LECTEUR).decode())))
         importer_historique(db, (DONNEES / "comptes_rendus_kevin_group.json").read_text("utf-8"))
         db.commit()
     print("Base de bout en bout prête.")

@@ -3,13 +3,11 @@ import { createHmac } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 
 const MOT_DE_PASSE = process.env.E2E_MOT_DE_PASSE ?? "";
-const SECRET_TOTP = "KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU"; // même valeur que backend/tests/preparer_e2e.py
+// Clé du compte lecteur de test : même texte que CLE_TOTP_LECTEUR dans backend/tests/preparer_e2e.py
+const CLE_TOTP = Buffer.from("cle-totp-cabinet-e2e");
 
 /** Code TOTP (RFC 6238 : 6 chiffres, 30 s, SHA-1), comme l'application Authenticator du cabinet. */
-function codeTotp(secret: string, decalage = 0): string {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  const bits = [...secret].map((c) => alphabet.indexOf(c).toString(2).padStart(5, "0")).join("");
-  const cle = Buffer.from(bits.match(/.{8}/g)!.map((o) => parseInt(o, 2)));
+function codeTotp(cle: Buffer, decalage = 0): string {
   const compteur = Buffer.alloc(8);
   compteur.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + decalage));
   const h = createHmac("sha1", cle).update(compteur).digest();
@@ -23,7 +21,7 @@ async function seConnecterCommeCabinet(page: Page) {
   await page.getByLabel("Mot de passe").fill(MOT_DE_PASSE);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("alert")).toContainText("code à 6 chiffres");
-  await page.getByLabel("Code à 6 chiffres").fill(codeTotp(SECRET_TOTP));
+  await page.getByLabel("Code à 6 chiffres").fill(codeTotp(CLE_TOTP));
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("status")).toContainText("Accès en lecture seule — Cabinet de test");
 }

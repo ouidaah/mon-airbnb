@@ -1,5 +1,6 @@
 """Sprint 9 : comptes en lecture seule pour un cabinet d'audit ou comptable (D29 à D32)."""
 
+import base64
 import re
 from datetime import UTC, datetime, timedelta
 
@@ -13,11 +14,10 @@ from app.core import totp
 from app.main import ROUTES_PUBLIQUES, app
 from tests.conftest import MOT_DE_PASSE, besoin_db
 
-SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"  # noqa: S105 - secret TOTP de test
+SECRET = base64.b32encode(b"cle-totp-des-tests-1").decode()  # clé TOTP de test, dérivée d'un texte connu
 
 
 def test_totp_vecteur_de_la_rfc_6238():
-    import base64
     secret = base64.b32encode(b"12345678901234567890").decode()
     assert totp.code(secret, totp.pas_courant(59)) == "287082"  # 94287082 sur 8 chiffres
     assert totp.code(secret, totp.pas_courant(1111111109)) == "081804"
