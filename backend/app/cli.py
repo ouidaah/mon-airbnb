@@ -2,6 +2,10 @@
 
     docker compose exec api python -m app.cli create-admin --username proprietaire
     docker compose exec api python -m app.cli create-admin --username proprietaire --reset-password
+    docker compose exec api python -m app.cli creer-lecteur --username cabinet-x --expire 2027-01-31 [--organisation X]
+    docker compose exec api python -m app.cli prolonger-lecteur --username cabinet-x --expire 2027-04-30
+    docker compose exec api python -m app.cli revoquer-lecteur --username cabinet-x
+    docker compose exec api python -m app.cli lister-comptes
     docker compose exec api python -m app.cli importer-comptes-rendus /chemin/fichier.json
     docker compose exec api python -m app.cli importer-depenses /chemin/reprise.json /chemin/justificatifs
     docker compose exec api python -m app.cli synchroniser-calendrier      (lancé chaque matin par cron)
@@ -21,7 +25,7 @@ l'historique du shell ni dans la liste des processus.
 import argparse
 import getpass
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from sqlalchemy import select, update
@@ -38,23 +42,15 @@ def create_admin(username: str, reset_password: bool) -> int:
     username = username.strip().lower()
     with Session(get_engine()) as db:
         existant = db.scalar(select(AppUser).where(AppUser.username == username))
-        if reset_password and existant is None:
-            print(f"Aucun compte « {username} ».", file=sys.stderr)
+        if reset_password and (existant is None or existant.lecteur):
+            print(f"Aucun compte propriétaire « {username} ».", file=sys.stderr)
             return 1
-        if not reset_password and db.scalar(select(AppUser.id).limit(1)) is not None:
+        if not reset_password and db.scalar(select(AppUser.id).where(AppUser.role == "proprietaire").limit(1)):
             print("Un compte administrateur existe déjà (application à utilisateur unique). "
                   "Utilisez --reset-password pour changer son mot de passe.", file=sys.stderr)
             return 1
-        for _ in range(3):
-            mot_de_passe = getpass.getpass("Mot de passe (12 caractères minimum) : ")
-            if probleme := probleme_mot_de_passe(mot_de_passe, username):
-                print(probleme, file=sys.stderr)
-                continue
-            if getpass.getpass("Confirmation : ") != mot_de_passe:
-                print("Les deux saisies diffèrent.", file=sys.stderr)
-                continue
-            break
-        else:
+        mot_de_passe = _saisir_mot_de_passe(username)
+        if mot_de_passe is None:
             return 1
         if existant:
             existant.password_hash = hacher(mot_de_passe)
@@ -73,8 +69,118 @@ def create_admin(username: str, reset_password: bool) -> int:
     return 0
 
 
+def _saisir_mot_de_passe(username: str) -> str | None:
+    for _ in range(3):
+        mot_de_passe = getpass.getpass("Mot de passe (12 caractères minimum) : ")
+        if probleme := probleme_mot_de_passe(mot_de_passe, username):
+            print(probleme, file=sys.stderr)
+            continue
+        if getpass.getpass("Confirmation : ") != mot_de_passe:
+            print("Les deux saisies diffèrent.", file=sys.stderr)
+            continue
+        return mot_de_passe
+    return None
+
+
 def _maintenant() -> datetime:
     return datetime.now(UTC)
+
+
+def _date(texte: str) -> date | None:
+    try:
+        return date.fromisoformat(texte)
+    except ValueError:
+        print("Date attendue au format AAAA-MM-JJ (dernier jour d'accès).", file=sys.stderr)
+        return None
+
+
+def creer_lecteur(username: str, expire: str, organisation: str | None) -> int:
+    """Compte en lecture seule (cabinet d'audit ou comptable). Aussi possible depuis l'écran « Accès du cabinet »."""
+    from sqlalchemy.orm import Session
+
+    from app.core import totp
+    from app.services import comptes
+
+    dernier = _date(expire)
+    if dernier is None:
+        return 1
+    with Session(get_engine()) as db:
+        try:
+            comptes.fin_d_acces(dernier)
+            if db.scalar(select(AppUser.id).where(AppUser.username == username.strip().lower())):
+                raise comptes.CompteRefuse(f"Le compte « {username.strip().lower()} » existe déjà.")
+            mot_de_passe = _saisir_mot_de_passe(username.strip().lower())
+            if mot_de_passe is None:
+                return 1
+            nouveau = comptes.creer_lecteur(db, username, mot_de_passe, dernier, organisation)
+        except comptes.CompteRefuse as refus:
+            print(refus, file=sys.stderr)
+            return 1
+        nom = nouveau.user.username
+        db.commit()
+    print(f"Compte lecteur « {nom} » créé, valable jusqu'au {dernier:%d/%m/%Y} inclus.\n")
+    print("Double authentification : à ajouter dans l'application Authenticator du cabinet")
+    print(f"  clé (saisie manuelle) : {nouveau.secret_totp}")
+    print(f"  ou lien (QR code)     : {totp.lien_application(nouveau.secret_totp, nom)}\n")
+    print("Transmettez le mot de passe et la clé par deux canaux différents (ex. : e-mail et téléphone).")
+    print("Cette clé ne sera plus affichée.")
+    return 0
+
+
+def prolonger_lecteur(username: str, expire: str) -> int:
+    from sqlalchemy.orm import Session
+
+    from app.services import comptes
+
+    dernier = _date(expire)
+    if dernier is None:
+        return 1
+    with Session(get_engine()) as db:
+        user = comptes.lecteur(db, username=username)
+        if user is None:
+            print(f"Aucun compte lecteur « {username} ».", file=sys.stderr)
+            return 1
+        try:
+            comptes.prolonger(db, user, dernier)
+        except comptes.CompteRefuse as refus:
+            print(refus, file=sys.stderr)
+            return 1
+        db.commit()
+    print(f"Accès de « {username} » valable jusqu'au {dernier:%d/%m/%Y} inclus.")
+    return 0
+
+
+def revoquer_lecteur(username: str) -> int:
+    from sqlalchemy.orm import Session
+
+    from app.services import comptes
+
+    with Session(get_engine()) as db:
+        user = comptes.lecteur(db, username=username)
+        if user is None:
+            print(f"Aucun compte lecteur « {username} ».", file=sys.stderr)
+            return 1
+        comptes.revoquer(db, user)
+        db.commit()
+    print(f"Accès de « {username} » révoqué ; ses sessions sont fermées.")
+    return 0
+
+
+def lister_comptes() -> int:
+    from sqlalchemy.orm import Session
+
+    from app.services import comptes
+
+    with Session(get_engine()) as db:
+        for u in db.scalars(select(AppUser).order_by(AppUser.id)):
+            details = [u.role + (f" ({u.organisation})" if u.organisation else ""),
+                       "actif" if comptes.actif(u) else "inactif"]
+            if u.expires_at:
+                details.append(f"jusqu'au {comptes.dernier_jour(u):%d/%m/%Y}")
+            if u.last_login_at:
+                details.append(f"dernière connexion {u.last_login_at.astimezone(comptes.COTONOU):%d/%m/%Y %H:%M}")
+            print(f"{u.username} — {', '.join(details)}")
+    return 0
 
 
 def importer_comptes_rendus(chemin: str) -> int:
@@ -255,6 +361,16 @@ def main(argv: list[str] | None = None) -> int:
     admin = commandes.add_parser("create-admin", help="créer le compte (ou réinitialiser son mot de passe)")
     admin.add_argument("--username", required=True)
     admin.add_argument("--reset-password", action="store_true")
+    lec = commandes.add_parser("creer-lecteur", help="compte en lecture seule pour un cabinet (expiration + TOTP)")
+    lec.add_argument("--username", required=True)
+    lec.add_argument("--expire", required=True, help="dernier jour d'accès, AAAA-MM-JJ")
+    lec.add_argument("--organisation")
+    pro = commandes.add_parser("prolonger-lecteur", help="changer la date d'expiration d'un lecteur")
+    pro.add_argument("--username", required=True)
+    pro.add_argument("--expire", required=True, help="dernier jour d'accès, AAAA-MM-JJ")
+    rev = commandes.add_parser("revoquer-lecteur", help="désactiver un lecteur et fermer ses sessions")
+    rev.add_argument("--username", required=True)
+    commandes.add_parser("lister-comptes", help="comptes, rôles et dates d'expiration")
     imp = commandes.add_parser("importer-comptes-rendus", help="reprendre l'historique des comptes rendus (JSON)")
     imp.add_argument("chemin")
     dep = commandes.add_parser("importer-depenses", help="reprendre un lot de dépenses avec justificatifs (JSON)")
@@ -277,6 +393,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.commande == "create-admin":
         return create_admin(args.username, args.reset_password)
+    if args.commande == "creer-lecteur":
+        return creer_lecteur(args.username, args.expire, args.organisation)
+    if args.commande == "prolonger-lecteur":
+        return prolonger_lecteur(args.username, args.expire)
+    if args.commande == "revoquer-lecteur":
+        return revoquer_lecteur(args.username)
+    if args.commande == "lister-comptes":
+        return lister_comptes()
     if args.commande == "detecter-anomalies":
         return detecter_anomalies()
     if args.commande == "rappeler-captures":

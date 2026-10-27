@@ -7,10 +7,12 @@ import { api } from "../lib/api";
 import { formaterDate, MOYENS_PAIEMENT, STATUTS_DEPENSE } from "../lib/format";
 import type { Depense as D, DocumentJustificatif } from "../lib/types";
 import { useApi } from "../lib/useApi";
+import { useLectureSeule } from "../lib/session";
 
 type Historique = { at: string; action: string; avant: Record<string, unknown> | null; apres: Record<string, unknown> | null };
 
 export default function Depense() {
+  const lecteur = useLectureSeule();
   const { id } = useParams();
   const { donnees: d, erreur, chargement, recharger } = useApi<D>(`/api/depenses/${id}`);
   const historique = useApi<Historique[]>(`/api/depenses/${id}/historique`);
@@ -79,7 +81,7 @@ export default function Depense() {
                 {d.statement_id && <><dt>Origine</dt><dd><Link to={`/comptes-rendus/${d.statement_id}`}>Compte rendu de la conciergerie</Link></dd></>}
               </dl>
               {d.comments && <p className="discret">{d.comments}</p>}
-              {d.status !== "annule" && <button onClick={() => setEdition(true)}>Modifier</button>}
+              {d.status !== "annule" && !lecteur && <button onClick={() => setEdition(true)}>Modifier</button>}
             </section>
           )}
 
@@ -94,15 +96,17 @@ export default function Depense() {
                 </li>
               ))}
             </ul>
-            <label className="bouton secondaire">
-              Ajouter une photo ou un PDF
-              <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={deposer} hidden />
-            </label>
+            {!lecteur && (
+              <label className="bouton secondaire">
+                Ajouter une photo ou un PDF
+                <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={deposer} hidden />
+              </label>
+            )}
             {message && <p className="ok">{message}</p>}
             <Erreur message={erreurAction} />
           </section>
 
-          {d.status !== "annule" && (
+          {d.status !== "annule" && !lecteur && (
             <section className="carte">
               <h2>Annuler cette dépense</h2>
               <p className="discret">Elle restera visible, avec son motif, mais ne comptera plus dans les totaux.</p>

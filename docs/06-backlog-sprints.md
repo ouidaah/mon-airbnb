@@ -268,3 +268,28 @@ Constat (messagerie du propriétaire, lecture seule) : les comptes rendus arrive
 3. Lecture seule de la messagerie vérifiée (test, et message non lu resté non lu en production).
 4. Un zip contenant un fichier non autorisé ou trop volumineux est refusé sans rien enregistrer d'autre que le signalement (test).
 5. Écran lisible sur iPhone (parcours Playwright).
+
+## Sprint 9 — Accès en lecture seule pour un cabinet d'audit ou comptable (lancé le 27/10/2026)
+
+Besoin : donner à un cabinet un accès en consultation, sans aucune possibilité de modification ni d'administration. Lancé avant le Sprint 8, qui attend toujours la validation de D25 à D28.
+
+| Lot | Contenu |
+|---|---|
+| 9a — Rôle | Rôle `lecteur` à côté du `proprietaire` (migration 0012). Contrôle central côté serveur (`api/deps.py`) : toute requête de modification d'un lecteur est refusée (403) et journalisée (`lecteur_refus`), sauf déconnexion et changement de son propre mot de passe |
+| 9b — Données privées (D29) | Masquées au lecteur : présence (écrans, captures, points du calendrier), relevé internet (écran, export), santé, réglage du calendrier Airbnb ; les anomalies « présence » et « internet » sont retirées de la liste, de l'export et du rapport mensuel |
+| 9c — Comptes | **Écran « Plus → Accès du cabinet »** (demandé le 27/10/2026) : créer, prolonger, révoquer. Créer ou prolonger redemande le mot de passe du propriétaire ; mot de passe du cabinet et clé générés, affichés une seule fois ; e-mail au propriétaire à chaque création ; révocation immédiate (sessions fermées). Expiration obligatoire, un an au plus. Mêmes opérations en ligne de commande (`creer-lecteur`, `prolonger-lecteur`, `revoquer-lecteur`, `lister-comptes`) |
+| 9d — Double authentification (D31) | Code TOTP à 6 chiffres exigé à chaque connexion d'un lecteur (application Authenticator) ; secret chiffré en base, jamais renvoyé ; un code ne sert qu'une fois. Le compte du propriétaire reste sans TOTP (D8) |
+| 9e — Écran | Bandeau « Accès en lecture seule — cabinet, jusqu'au … » ; boutons de saisie, d'import, d'annulation, de blocage et de message masqués ; pages privées renvoyées vers l'accueil |
+
+**Décisions (validées le 27/10/2026)**
+- **D29 — Périmètre** : le cabinet voit comptes rendus, séjours, dépenses et justificatifs, loyer, contrat, régularisation, points à vérifier, tableau de bord, rapport mensuel et exports ; la présence et le relevé internet restent privés.
+- **D30 — Exports** : autorisés (CSV, Excel, PDF), chaque téléchargement est journalisé avec le compte du cabinet.
+- **D31 — Double authentification** : obligatoire pour les lecteurs.
+- **D32 — Durée** : accès limité à la mission (date d'expiration obligatoire, un an au plus), prolongeable.
+
+**Critères d'acceptation**
+1. Chaque route de modification refuse un lecteur (test qui parcourt toutes les routes), sans rien écrire d'autre que le refus au journal.
+2. Un compte expiré ou révoqué ne peut plus se connecter, et sa session en cours est coupée (test).
+3. Le journal montre les connexions, consultations de justificatifs, exports et refus du cabinet.
+4. Présence et internet invisibles pour le lecteur, y compris dans les anomalies, le calendrier et les exports (test).
+5. Écran en lecture seule lisible sur iPhone (parcours Playwright « cabinet »).

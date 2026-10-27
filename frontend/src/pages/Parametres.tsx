@@ -7,6 +7,7 @@ import { formaterDate, NATURES } from "../lib/format";
 import type { Categorie, Fournisseur } from "../lib/types";
 import { definirEuros, useEuros } from "../lib/preferences";
 import { useApi } from "../lib/useApi";
+import { useLectureSeule } from "../lib/session";
 
 function Categories() {
   const { donnees, recharger } = useApi<Categorie[]>("/api/categories");
@@ -199,6 +200,7 @@ function Affichage() {
 }
 
 export default function Parametres({ utilisateur, onDeconnexion }: { utilisateur: string; onDeconnexion: () => void }) {
+  const lecteur = useLectureSeule();
   return (
     <>
       <h1>Plus</h1>
@@ -208,18 +210,23 @@ export default function Parametres({ utilisateur, onDeconnexion }: { utilisateur
         <p><Link to="/rapport">Rapport mensuel (PDF)</Link></p>
         <p><Link to="/contrat">Contrat de conciergerie</Link></p>
         <p><Link to="/versements">Versements reçus de la conciergerie</Link></p>
-        <p><Link to="/imports">Importer un export Airbnb (CSV)</Link></p>
+        {!lecteur && <p><Link to="/imports">Importer un export Airbnb (CSV)</Link></p>}
         <p><Link to="/rapprochement">Contrôle Airbnb ↔ comptes rendus</Link></p>
-        <p><Link to="/presence">Présence (caméra)</Link></p>
-        <p><Link to="/internet">Internet (rechargements Isocel)</Link></p>
+        {!lecteur && <p><Link to="/presence">Présence (caméra)</Link></p>}
+        {!lecteur && <p><Link to="/internet">Internet (rechargements Isocel)</Link></p>}
         <p><Link to="/exports">Exports (Excel, CSV)</Link></p>
-        <p><Link to="/sante">Santé de l'application</Link></p>
+        {!lecteur && <p><Link to="/acces">Accès du cabinet (lecture seule)</Link></p>}
+        {!lecteur && <p><Link to="/sante">Santé de l'application</Link></p>}
         <button className="secondaire" onClick={onDeconnexion}>Se déconnecter</button>
       </section>
       <Affichage />
-      <CalendrierAirbnb />
-      <Categories />
-      <Fournisseurs />
+      {!lecteur && (
+        <>
+          <CalendrierAirbnb />
+          <Categories />
+          <Fournisseurs />
+        </>
+      )}
       <MotDePasse />
     </>
   );

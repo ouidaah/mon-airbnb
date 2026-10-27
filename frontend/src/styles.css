@@ -212,3 +212,14 @@ svg path:hover { fill-opacity: 0.8; }
 .capture-et-saisie { display: grid; gap: 1rem; }
 .capture-image { width: 100%; max-height: 45vh; object-fit: contain; border: 1px solid var(--bordure); border-radius: 6px; }
 @media (min-width: 720px) { .capture-et-saisie { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } .capture-image { max-height: 75vh; } }
+
+/* Sprint 9 : compte en lecture seule (cabinet d'audit ou comptable) */
+.bandeau-lecture {
+  margin: 0;
+  padding: 0.4rem 1rem;
+  background: var(--attention-fond);
+  color: var(--attention);
+  font-size: 0.85rem;
+  text-align: center;
+}
+.cle { word-break: break-all; }

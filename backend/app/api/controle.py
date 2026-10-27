@@ -36,6 +36,8 @@ def lister(toutes: bool = False, ctx: Contexte = Depends(contexte)):
     requete = select(Anomaly)
     if not toutes:
         requete = requete.where(Anomaly.status.in_(("ouverte", "en_discussion")))
+    if ctx.categories_masquees:
+        requete = requete.where(Anomaly.rule_key.not_in(ctx.categories_masquees))
     liste = sorted(ctx.db.scalars(requete), key=lambda a: (ORDRE[a.severity], a.period_month or date.min, a.id))
     return [_anomalie(a) for a in liste]
 
@@ -144,13 +146,13 @@ def _mois(valeur: str) -> tuple[int, int]:
 
 @router.get("/rapports/mensuel")
 def rapport(mois: str, ctx: Contexte = Depends(contexte)):
-    return rapports.rapport_mensuel(ctx.db, *_mois(mois))
+    return rapports.rapport_mensuel(ctx.db, *_mois(mois), masquees=ctx.categories_masquees)
 
 
 @router.get("/rapports/mensuel.pdf")
 def rapport_pdf(mois: str, ctx: Contexte = Depends(contexte)):
     annee, numero = _mois(mois)
-    contenu = rapports.pdf(rapports.rapport_mensuel(ctx.db, annee, numero))
+    contenu = rapports.pdf(rapports.rapport_mensuel(ctx.db, annee, numero, masquees=ctx.categories_masquees))
     journaliser(ctx.db, "rapport_telecharge", **ctx.journal(), entity_type="rapport", apres={"mois": mois})
     ctx.db.commit()
     return Response(contenu, media_type="application/pdf", headers={

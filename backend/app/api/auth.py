@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Session
 
 from app.api.deps import Contexte, adresse_ip, contexte
+from app.core import totp
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.security import empreinte, hacher, nouveau_jeton, probleme_mot_de_passe, verifier
@@ -24,11 +25,20 @@ PALIERS_BLOCAGE_MINUTES = (1, 5, 15)  # au 5e échec, puis au 6e, puis à partir
 class Identifiants(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=200)
+    code: str | None = Field(default=None, max_length=12)  # double authentification (comptes lecteurs)
 
 
 class SessionOut(BaseModel):
     username: str
     csrf_token: str
+    role: str = "proprietaire"
+    organisation: str | None = None
+    expire_le: datetime | None = None
+
+
+def _session_out(user: AppUser, csrf: str) -> SessionOut:
+    return SessionOut(username=user.username, csrf_token=csrf, role=user.role, organisation=user.organisation,
+                      expire_le=user.expires_at)
 
 
 class ChangementMotDePasse(BaseModel):
@@ -88,6 +98,23 @@ def login(identifiants: Identifiants, request: Request, response: Response, db: 
         journaliser(db, "connexion_echec", ip=ip, entity_type="app_user", apres={"username": username})
         db.commit()
         raise HTTPException(401, "Identifiant ou mot de passe incorrect.")
+    if user.expires_at is not None and user.expires_at <= maintenant:
+        journaliser(db, "connexion_compte_expire", user_id=user.id, ip=ip, entite=user)
+        db.commit()
+        raise HTTPException(401, "Cet accès a expiré. Contactez le propriétaire pour le prolonger.")
+    if user.totp_secret_chiffre:
+        if not identifiants.code:
+            # Mot de passe correct : on demande le code sans compter d'échec (l'écran affiche le champ)
+            raise HTTPException(401, {"code_requis": True, "message": "Saisissez le code à 6 chiffres de "
+                                                                       "votre application d'authentification."})
+        secret = totp.dechiffrer(user.totp_secret_chiffre)
+        pas = totp.verifier(secret, identifiants.code, user.totp_last_step) if secret else None
+        if pas is None:
+            db.add(LoginAttempt(username=username, ip=ip, succeeded=False))
+            journaliser(db, "connexion_echec_code", user_id=user.id, ip=ip, entite=user)
+            db.commit()
+            raise HTTPException(401, {"code_requis": True, "message": "Code incorrect ou expiré."})
+        user.totp_last_step = pas
 
     jeton, csrf = nouveau_jeton(), nouveau_jeton()
     db.add(UserSession(user_id=user.id, token_hash=empreinte(jeton), csrf_token=csrf, ip=ip,
@@ -98,12 +125,12 @@ def login(identifiants: Identifiants, request: Request, response: Response, db: 
     journaliser(db, "connexion", user_id=user.id, ip=ip, entite=user)
     db.commit()
     _poser_cookie(response, jeton)
-    return SessionOut(username=user.username, csrf_token=csrf)
+    return _session_out(user, csrf)
 
 
 @protege.get("/session", response_model=SessionOut)
 def session_courante(ctx: Contexte = Depends(contexte)):
-    return SessionOut(username=ctx.user.username, csrf_token=ctx.session.csrf_token)
+    return _session_out(ctx.user, ctx.session.csrf_token)
 
 
 @protege.post("/logout", status_code=204)

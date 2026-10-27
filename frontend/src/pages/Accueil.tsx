@@ -6,8 +6,10 @@ import { A_VERIFIER } from "./Rapprochement";
 import { formaterDate } from "../lib/format";
 import type { CompteRendu, Solde } from "../lib/types";
 import { useApi } from "../lib/useApi";
+import { useLectureSeule } from "../lib/session";
 
 export default function Accueil() {
+  const lecteur = useLectureSeule();
   const solde = useApi<Solde>("/api/conciergerie/solde");
   const comptes = useApi<CompteRendu[]>("/api/comptes-rendus");
   const sansPiece = useApi<{ nombre: number }>("/api/depenses?sans_justificatif=true");
@@ -54,7 +56,7 @@ export default function Accueil() {
             </dl>
             <p className="discret">
               Calculé à partir des parts annoncées dans chaque compte rendu, moins les versements enregistrés.{" "}
-              <Link to="/versements">Enregistrer un versement reçu</Link>
+              <Link to="/versements">{lecteur ? "Versements reçus" : "Enregistrer un versement reçu"}</Link>
               {s.regularisation_commission && <> · <Link to="/regularisation">Détail de la régularisation</Link></>}
             </p>
           </section>

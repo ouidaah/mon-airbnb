@@ -4,15 +4,17 @@ import { Badge, Etat, Montant } from "../components/ui";
 import { formaterDate } from "../lib/format";
 import type { CompteRendu } from "../lib/types";
 import { useApi } from "../lib/useApi";
+import { useLectureSeule } from "../lib/session";
 
 export default function ComptesRendus() {
+  const lecteur = useLectureSeule();
   const { donnees, erreur, chargement } = useApi<CompteRendu[]>("/api/comptes-rendus");
 
   return (
     <>
       <div className="ligne-titre">
         <h1>Comptes rendus</h1>
-        <Link to="/comptes-rendus/nouveau" className="bouton">+ Saisir</Link>
+        {!lecteur && <Link to="/comptes-rendus/nouveau" className="bouton">+ Saisir</Link>}
       </div>
       <p className="discret">Montants tels que déclarés par la conciergerie, recalculés par l'application.</p>
       <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0 && "Aucun compte rendu."}>

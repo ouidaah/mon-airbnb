@@ -114,11 +114,12 @@ def mensuel(db: Session) -> Jeu:
         Colonne("Séjours", ENTIER)], lignes)
 
 
-def points(db: Session) -> Jeu:
+def points(db: Session, masquees: frozenset[str] = frozenset()) -> Jeu:
     gravite = {"important": "important", "a_verifier": "à vérifier", "info": "information"}
     lignes = [[a.detected_at, anomalies.REGLES.get(a.rule_key, a.rule_key), gravite.get(a.severity, a.severity),
                a.status, a.title, a.message, a.amount, a.resolution_note]
-              for a in db.scalars(select(Anomaly).order_by(Anomaly.detected_at, Anomaly.id))]
+              for a in db.scalars(select(Anomaly).where(Anomaly.rule_key.not_in(masquees))
+                                  .order_by(Anomaly.detected_at, Anomaly.id))]
     return Jeu("Points à vérifier", [Colonne("Détecté le", DATE), Colonne("Contrôle"), Colonne("Gravité"),
                                      Colonne("Statut"), Colonne("Titre"), Colonne("Détail"),
                                      Colonne("Montant", MONTANT), Colonne("Note")], lignes)

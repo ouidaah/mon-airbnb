@@ -19,7 +19,7 @@ TYPES = {"csv": "text/csv; charset=utf-8",
 def exporter(jeu: str, format_fichier: Literal["csv", "xlsx"], euros: bool = True, ctx: Contexte = Depends(contexte)):
     if jeu not in exports.JEUX:
         raise HTTPException(404, "Export inconnu.")
-    donnees = exports.JEUX[jeu](ctx.db)
+    donnees = exports.points(ctx.db, ctx.categories_masquees) if jeu == "points" else exports.JEUX[jeu](ctx.db)
     if euros:
         donnees = exports.avec_euros(donnees)
     contenu = exports.en_csv(donnees) if format_fichier == "csv" else exports.en_xlsx(donnees)

@@ -6,10 +6,12 @@ import { aujourdhui, formaterDate } from "../lib/format";
 import { depuisCentimes, versCentimes } from "../lib/montants";
 import type { Versement } from "../lib/types";
 import { useApi } from "../lib/useApi";
+import { useLectureSeule } from "../lib/session";
 
 const MOYENS: Record<string, string> = { virement: "Virement", especes: "Espèces", mobile_money: "Mobile Money", cheque: "Chèque", autre: "Autre" };
 
 export default function Versements() {
+  const lecteur = useLectureSeule();
   const { donnees, erreur, chargement, recharger } = useApi<Versement[]>("/api/versements");
   const [date, setDate] = useState(aujourdhui());
   const [montant, setMontant] = useState("");
@@ -41,8 +43,8 @@ export default function Versements() {
   return (
     <>
       <h1>Versements reçus de la conciergerie</h1>
-      <p className="discret">Enregistrez chaque somme effectivement reçue (à vérifier sur votre relevé). Le solde dû se met à jour.</p>
-      <form onSubmit={soumettre} className="carte grille-champs">
+      {!lecteur && <p className="discret">Enregistrez chaque somme effectivement reçue (à vérifier sur votre relevé). Le solde dû se met à jour.</p>}
+      {!lecteur && <form onSubmit={soumettre} className="carte grille-champs">
         <Champ libelle="Date de réception"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Champ>
         <Champ libelle="Montant (FCFA)"><input inputMode="numeric" value={montant} onChange={(e) => setMontant(e.target.value)} required /></Champ>
         <Champ libelle="Moyen">
@@ -54,7 +56,7 @@ export default function Versements() {
         <Champ libelle="Notes"><input value={notes} onChange={(e) => setNotes(e.target.value)} /></Champ>
         <Erreur message={erreurSaisie} />
         <button type="submit">Enregistrer le versement</button>
-      </form>
+      </form>}
       <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0 && "Aucun versement reçu à ce jour."}>
         <ul className="lignes carte">
           {donnees?.map((v) => (

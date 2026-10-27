@@ -170,7 +170,7 @@ async def deposer(fichier: UploadFile = File(...), kind: str = Form("facture"), 
 @router.get("/justificatifs/{document_id}/fichier")
 def telecharger(document_id: int, ctx: Contexte = Depends(contexte)):
     document = ctx.db.get(Document, document_id)
-    if document is None:
+    if document is None or (ctx.lecteur and document.kind == "capture_presence"):  # D29
         raise HTTPException(404, "Justificatif introuvable.")
     chemin = Path(get_settings().documents_dir) / document.storage_key
     if not chemin.is_file():

@@ -86,7 +86,7 @@ test("rapport mensuel PDF et export Excel téléchargés", async ({ page }) => {
 
 test("écrans de contrôle lisibles sur iPhone", async ({ page }) => {
   for (const chemin of ["/anomalies", "/comptes-rendus", "/reservations", "/internet", "/sante", "/regularisation",
-    "/contrat", "/parametres"]) {
+    "/contrat", "/parametres", "/acces"]) {
     await page.goto(chemin);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     await tientDansLaLargeur(page);

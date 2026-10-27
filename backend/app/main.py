@@ -12,6 +12,7 @@ from app import __version__
 from app.api import (
     auth,
     calendrier,
+    comptes,
     conciergerie,
     controle,
     depenses,
@@ -43,7 +44,7 @@ ROUTES_PUBLIQUES = {"/api/health", "/api/auth/login", "/api/docs", "/api/openapi
 
 app.include_router(auth.public)
 for module in (auth, referentiels, conciergerie, depenses, reservations, tableau, calendrier, imports, controle,
-               suivi, exports, presence):
+               suivi, exports, presence, comptes):
     app.include_router(module.protege if module is auth else module.router)
 
 

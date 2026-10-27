@@ -171,14 +171,14 @@ def ecarts(db: Session) -> dict:
                         "message": e.message, "reservation_id": e.sejour_id} for e in liste]}
 
 
-def mois(db: Session, annee: int, numero: int) -> dict:
+def mois(db: Session, annee: int, numero: int, avec_presence: bool = True) -> dict:
     bien, sejours, evenements, blocages = _donnees(db)
     premier = date(annee, numero, 1)
     lendemain = date(annee + (numero == 12), numero % 12 + 1, 1)
     synthese = ecarts(db)
     from app.services.presence import observations
 
-    presence = observations(db)
+    presence = observations(db) if avec_presence else {}  # masquée aux lecteurs (D29)
     jours = []
     jour = premier
     while jour < lendemain:

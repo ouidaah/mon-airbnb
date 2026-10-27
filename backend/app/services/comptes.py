@@ -1,0 +1,95 @@
+"""Comptes lecteurs (Sprint 9) : cabinet d'audit ou comptable, en lecture seule, avec expiration (D32) et
+double authentification (D31). Utilisé par l'écran « Accès du cabinet » et par la ligne de commande."""
+
+import re
+import secrets
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta, timezone
+
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from app.core import totp
+from app.core.security import hacher
+from app.models import AppUser, UserSession
+from app.services.audit import journaliser
+
+DUREE_MAXIMALE_JOURS = 366  # D32 : accès limité à la mission, prolongeable
+COTONOU = timezone(timedelta(hours=1))
+FORMAT_IDENTIFIANT = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
+ALPHABET_MOT_DE_PASSE = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sans caractères ambigus
+
+
+class CompteRefuse(ValueError):
+    """Demande invalide : le message est destiné à l'utilisateur."""
+
+
+@dataclass
+class NouveauLecteur:
+    user: AppUser
+    secret_totp: str  # affiché une seule fois, jamais stocké en clair
+
+
+def fin_d_acces(dernier_jour: date) -> datetime:
+    """Dernier jour d'accès inclus → instant de fin (minuit suivant à Cotonou), dans la limite d'un an."""
+    fin = datetime.combine(dernier_jour + timedelta(days=1), time(), COTONOU)
+    maintenant = datetime.now(UTC)
+    if fin <= maintenant:
+        raise CompteRefuse("La date de fin d'accès doit être dans le futur.")
+    if fin > maintenant + timedelta(days=DUREE_MAXIMALE_JOURS):
+        raise CompteRefuse("L'accès d'un cabinet est limité à un an ; il pourra être prolongé.")
+    return fin
+
+
+def dernier_jour(user: AppUser) -> date | None:
+    return (user.expires_at.astimezone(COTONOU) - timedelta(seconds=1)).date() if user.expires_at else None
+
+
+def generer_mot_de_passe() -> str:
+    """4 groupes de 5 caractères (≈ 115 bits), faciles à dicter : « Kp7mq-… »."""
+    return "-".join("".join(secrets.choice(ALPHABET_MOT_DE_PASSE) for _ in range(5)) for _ in range(4))
+
+
+def creer_lecteur(db: Session, username: str, mot_de_passe: str, dernier: date, organisation: str | None,
+                  **journal) -> NouveauLecteur:
+    username = username.strip().lower()
+    if not FORMAT_IDENTIFIANT.match(username):
+        raise CompteRefuse("Identifiant : 3 à 64 caractères, lettres minuscules, chiffres, point, tiret ou souligné.")
+    if db.scalar(select(AppUser.id).where(AppUser.username == username)):
+        raise CompteRefuse(f"Le compte « {username} » existe déjà.")
+    fin = fin_d_acces(dernier)
+    secret = totp.nouveau_secret()
+    user = AppUser(username=username, password_hash=hacher(mot_de_passe), role="lecteur", expires_at=fin,
+                   organisation=(organisation or "").strip()[:120] or None, totp_secret_chiffre=totp.chiffrer(secret))
+    db.add(user)
+    db.flush()
+    journaliser(db, "lecteur_cree", entite=user, **journal,
+                apres={"username": username, "organisation": user.organisation, "dernier_jour": dernier.isoformat()})
+    return NouveauLecteur(user, secret)
+
+
+def prolonger(db: Session, user: AppUser, dernier: date, **journal) -> None:
+    fin = fin_d_acces(dernier)
+    avant = dernier_jour(user)
+    user.expires_at = fin
+    journaliser(db, "lecteur_prolonge", entite=user, **journal,
+                avant={"dernier_jour": avant.isoformat() if avant else None},
+                apres={"dernier_jour": dernier.isoformat()})
+
+
+def revoquer(db: Session, user: AppUser, **journal) -> None:
+    user.is_active = False
+    db.execute(update(UserSession).where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
+               .values(revoked_at=datetime.now(UTC)))
+    journaliser(db, "lecteur_revoque", entite=user, **journal)
+
+
+def lecteur(db: Session, *, username: str | None = None, user_id: int | None = None) -> AppUser | None:
+    requete = select(AppUser).where(AppUser.role == "lecteur")
+    requete = requete.where(AppUser.id == user_id) if user_id is not None else \
+        requete.where(AppUser.username == (username or "").strip().lower())
+    return db.scalar(requete)
+
+
+def actif(user: AppUser) -> bool:
+    return user.is_active and (user.expires_at is None or user.expires_at > datetime.now(UTC))

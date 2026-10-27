@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Badge, Champ, Erreur, Etat, Montant } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate } from "../lib/format";
+import { useLectureSeule } from "../lib/session";
 
 type Anomalie = {
   id: number;
@@ -97,6 +98,7 @@ function Message({ ids, onEnvoye }: { ids: number[]; onEnvoye: (texte: string) =
 }
 
 export default function Anomalies() {
+  const lecteur = useLectureSeule();
   const [liste, setListe] = useState<Anomalie[] | null>(null);
   const [toutes, setToutes] = useState(false);
   const [ouverte, setOuverte] = useState<number | null>(null);
@@ -125,7 +127,7 @@ export default function Anomalies() {
       <p className="discret">Tous les contrôles réunis : comptes rendus, Airbnb, calendrier, justificatifs, montants inhabituels, retards. Ce sont des questions à éclaircir, pas des conclusions.</p>
       <div className="filtres">
         <label className="case"><input type="checkbox" checked={toutes} onChange={(e) => setToutes(e.target.checked)} /> Afficher aussi les points traités</label>
-        <button onClick={() => { setRedaction(true); setInfo(null); }} disabled={!choisies.length}>Préparer un message ({choisies.length})</button>
+        {!lecteur && <button onClick={() => { setRedaction(true); setInfo(null); }} disabled={!choisies.length}>Préparer un message ({choisies.length})</button>}
       </div>
       {info && <p className="ok">{info}</p>}
       {redaction && <Message ids={choisies} onEnvoye={(t) => { setInfo(t); setRedaction(false); setChoisies([]); charger(); }} />}
@@ -140,10 +142,12 @@ export default function Anomalies() {
                 {groupe.map((a) => (
                   <li key={a.id} className="carte">
                     <div className="ligne-titre">
-                      <label className="case">
-                        <input type="checkbox" checked={choisies.includes(a.id)} onChange={() => basculer(a.id)} aria-label={`Inclure « ${a.titre} » dans le message`} />
-                        <strong>{a.titre}</strong>
-                      </label>
+                      {lecteur ? <strong>{a.titre}</strong> : (
+                        <label className="case">
+                          <input type="checkbox" checked={choisies.includes(a.id)} onChange={() => basculer(a.id)} aria-label={`Inclure « ${a.titre} » dans le message`} />
+                          <strong>{a.titre}</strong>
+                        </label>
+                      )}
                       <Badge ton={a.statut === "ouverte" ? g.ton : "neutre"}>{STATUTS[a.statut]}</Badge>
                     </div>
                     <p>{a.message}</p>
@@ -154,9 +158,9 @@ export default function Anomalies() {
                       {a.regle === "airbnb" && <> · <Link to="/rapprochement">contrôle Airbnb</Link></>}
                     </p>
                     {a.note && <p className="discret">Note : {a.note}</p>}
-                    {ouverte === a.id
+                    {!lecteur && (ouverte === a.id
                       ? <Traitement a={a} onFait={() => { setOuverte(null); charger(); }} />
-                      : <button className="secondaire" onClick={() => setOuverte(a.id)}>Mettre à jour</button>}
+                      : <button className="secondaire" onClick={() => setOuverte(a.id)}>Mettre à jour</button>)}
                   </li>
                 ))}
               </ul>

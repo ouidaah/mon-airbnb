@@ -8,6 +8,7 @@ import { formaterDate, MOUVEMENTS, SOURCES } from "../lib/format";
 import { depuisCentimes, versCentimes } from "../lib/montants";
 import type { Reservation } from "../lib/types";
 import { useApi } from "../lib/useApi";
+import { useLectureSeule } from "../lib/session";
 
 type Mvt = { kind: string; amount: string };
 
@@ -73,6 +74,7 @@ function NouvelleReservation({ onEnregistre }: { onEnregistre: () => void }) {
 }
 
 export default function Reservations() {
+  const lecteur = useLectureSeule();
   const { donnees, erreur, chargement, recharger } = useApi<Reservation[]>("/api/reservations");
   const [creation, setCreation] = useState(false);
   const [vue, setVue] = useState<"calendrier" | "liste">("calendrier");
@@ -81,7 +83,7 @@ export default function Reservations() {
     <>
       <div className="ligne-titre">
         <h1>Séjours</h1>
-        <button onClick={() => setCreation(!creation)}>{creation ? "Fermer" : "+ Nouveau"}</button>
+        {!lecteur && <button onClick={() => setCreation(!creation)}>{creation ? "Fermer" : "+ Nouveau"}</button>}
       </div>
       <div className="onglets" role="tablist">
         <button role="tab" aria-selected={vue === "calendrier"} className={vue === "calendrier" ? "" : "secondaire"} onClick={() => setVue("calendrier")}>Calendrier</button>

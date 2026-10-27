@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { formaterDate, SOURCES } from "../lib/format";
 import { useApi } from "../lib/useApi";
 import { Badge, Champ, Erreur, Etat } from "./ui";
+import { useLectureSeule } from "../lib/session";
 
 type Jour = {
   date: string;
@@ -75,6 +76,7 @@ function NouveauBlocage({ onCree }: { onCree: () => void }) {
 }
 
 export default function Calendrier() {
+  const lecteur = useLectureSeule();
   const maintenant = new Date();
   const [mois, setMois] = useState(`${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, "0")}`);
   const [choisi, setChoisi] = useState<Jour | null>(null);
@@ -105,14 +107,14 @@ export default function Calendrier() {
         <li><i className="case-sejour serie-2" />Séjour Agence</li>
         <li><i className="case-blocage" />Bloqué par vous</li>
         <li><i className="repere-airbnb" />Réservé ou bloqué sur Airbnb</li>
-        <li><i className="point-presence" />Passage (caméra)</li>
+        {!lecteur && <li><i className="point-presence" />Passage (caméra)</li>}
         <li><span className="marque-ecart">!</span>À vérifier</li>
       </ul>
       <Etat chargement={vue.chargement} erreur={vue.erreur}>
         {vue.donnees && (
           <>
             {!vue.donnees.fenetre && (
-              <p className="discret">Calendrier Airbnb non synchronisé : <Link to="/parametres">ajoutez le lien d'export</Link> pour comparer avec les séjours déclarés.</p>
+              <p className="discret">Calendrier Airbnb non synchronisé{lecteur ? "." : <> : <Link to="/parametres">ajoutez le lien d'export</Link> pour comparer avec les séjours déclarés.</>}</p>
             )}
             <div className="grille-calendrier" role="grid" aria-label={`Calendrier de ${NOMS_MOIS[m - 1]} ${a}`}>
               {["lun", "mar", "mer", "jeu", "ven", "sam", "dim"].map((j) => <span key={j} className="entete-jour" role="columnheader">{j}</span>)}
@@ -161,8 +163,8 @@ export default function Calendrier() {
 
       <section className="carte">
         <div className="ligne-titre">
-          <h2>Vos blocages</h2>
-          <button className="secondaire" onClick={() => setAjout(!ajout)}>{ajout ? "Fermer" : "+ Bloquer"}</button>
+          <h2>{lecteur ? "Blocages" : "Vos blocages"}</h2>
+          {!lecteur && <button className="secondaire" onClick={() => setAjout(!ajout)}>{ajout ? "Fermer" : "+ Bloquer"}</button>}
         </div>
         {ajout && <NouveauBlocage onCree={() => { setAjout(false); actualiser(); }} />}
         {blocages.donnees?.length === 0 && <p className="discret">Aucun blocage.</p>}
@@ -170,7 +172,7 @@ export default function Calendrier() {
           {blocages.donnees?.map((b) => (
             <li key={b.id}>
               <span>{formaterDate(b.start_date)} → {formaterDate(b.end_date)} <Badge>{MOTIFS[b.reason]}</Badge></span>
-              <button className="secondaire" onClick={() => retirer(b.id)}>Retirer</button>
+              {!lecteur && <button className="secondaire" onClick={() => retirer(b.id)}>Retirer</button>}
             </li>
           ))}
         </ul>

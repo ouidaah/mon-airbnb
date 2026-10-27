@@ -6,6 +6,7 @@ import { api } from "../lib/api";
 import { formaterDate } from "../lib/format";
 import { depuisCentimes, versCentimes } from "../lib/montants";
 import { useApi } from "../lib/useApi";
+import { useLectureSeule } from "../lib/session";
 
 type Version = {
   effective_from: string;
@@ -45,6 +46,7 @@ function montantOuNull(v: string): string | null {
 }
 
 export default function Contrat() {
+  const lecteur = useLectureSeule();
   const { donnees: c, erreur, chargement, recharger } = useApi<Contrat>("/api/contrat");
   const actuelle = c?.versions[0];
   const [ouvert, setOuvert] = useState(false);
@@ -103,7 +105,7 @@ export default function Contrat() {
                 <dt>Tarif du ménage par séjour</dt><dd>{actuelle.cleaning_fee_per_stay ? <Montant valeur={actuelle.cleaning_fee_per_stay} /> : "non convenu"}</dd>
                 <dt>En vigueur depuis</dt><dd>{formaterDate(actuelle.effective_from)}</dd>
               </dl>
-              {!ouvert && <button onClick={ouvrir}>Enregistrer un avenant</button>}
+              {!ouvert && !lecteur && <button onClick={ouvrir}>Enregistrer un avenant</button>}
             </section>
             {ouvert && (
               <form className="carte grille-champs" onSubmit={soumettre} aria-label="Nouvel avenant">

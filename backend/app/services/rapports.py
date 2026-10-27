@@ -29,7 +29,7 @@ AVERTISSEMENT = ("Résultat d'exploitation estimé à partir des comptes rendus 
                  "gestion, ce n'est pas un résultat fiscal.")
 
 
-def rapport_mensuel(db: Session, annee: int, mois: int) -> dict:
+def rapport_mensuel(db: Session, annee: int, mois: int, masquees: frozenset[str] = frozenset()) -> dict:
     cle = f"{annee}-{mois:02d}"
     premier = date(annee, mois, 1)
     suivant = date(annee + (mois == 12), mois % 12 + 1, 1)
@@ -46,7 +46,8 @@ def rapport_mensuel(db: Session, annee: int, mois: int) -> dict:
     anomalies = [{"titre": a.title, "message": a.message, "gravite": a.severity, "statut": a.status}
                  for a in db.scalars(select(Anomaly).where(
                      Anomaly.status.in_(("ouverte", "en_discussion")),
-                     (Anomaly.period_month == premier) | Anomaly.rule_key.in_(("retard", "solde")))
+                     (Anomaly.period_month == premier) | Anomaly.rule_key.in_(("retard", "solde")),
+                     Anomaly.rule_key.not_in(masquees))
                      .order_by(Anomaly.severity.desc(), Anomaly.id))]
     solde = comptes_rendus.solde(db)
     return {"mois": cle, "libelle": f"{MOIS[mois - 1]} {annee}", "couverture": tableau["mois"][0]["couverture"],

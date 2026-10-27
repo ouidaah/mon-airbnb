@@ -47,7 +47,7 @@ def vue_mois(mois: str, ctx: Contexte = Depends(contexte)):
     trouve = FORMAT_MOIS.match(mois)
     if not trouve:
         raise HTTPException(422, "Mois attendu au format AAAA-MM.")
-    return calendrier.mois(ctx.db, int(trouve.group(1)), int(trouve.group(2)))
+    return calendrier.mois(ctx.db, int(trouve.group(1)), int(trouve.group(2)), avec_presence=not ctx.lecteur)
 
 
 @router.get("/calendrier/ecarts")

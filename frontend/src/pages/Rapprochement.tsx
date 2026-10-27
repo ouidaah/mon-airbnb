@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Badge, Etat, Montant } from "../components/ui";
 import { formaterDate } from "../lib/format";
 import { useApi } from "../lib/useApi";
+import { useLectureSeule } from "../lib/session";
 
 type Ligne = {
   statut: string;
@@ -32,6 +33,7 @@ const TON: Record<string, "ok" | "attention" | "alerte" | "neutre"> = {
 };
 
 export default function Rapprochement() {
+  const lecteur = useLectureSeule();
   const { donnees: r, erreur, chargement } = useApi<Rapprochement>("/api/rapprochement/airbnb");
   const [tout, setTout] = useState(false);
   const lignes = r?.lignes.filter((l) => tout || A_VERIFIER.includes(l.statut)) ?? [];
@@ -80,7 +82,7 @@ export default function Rapprochement() {
           </>
         )}
       </Etat>
-      <p><Link to="/imports">Importer un nouvel export Airbnb →</Link></p>
+      {!lecteur && <p><Link to="/imports">Importer un nouvel export Airbnb →</Link></p>}
     </>
   );
 }

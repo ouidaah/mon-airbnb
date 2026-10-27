@@ -13,8 +13,15 @@ from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.security import empreinte
 from app.models import AppUser, UserSession
+from app.services.audit import journaliser
 
 METHODES_SURES = {"GET", "HEAD", "OPTIONS"}
+# Comptes lecteurs (Sprint 9) : seules modifications permises, celles qui concernent leur propre session
+ECRITURES_PERMISES_LECTEUR = {"/api/auth/logout", "/api/auth/mot-de-passe"}
+# D29 : présence (caméra), relevé internet (messagerie du propriétaire) et administration restent privés
+LECTURES_INTERDITES_LECTEUR = ("/api/presence", "/api/internet", "/api/exports/internet/", "/api/sante",
+                               "/api/calendrier/synchronisation", "/api/comptes/")
+CATEGORIES_PRIVEES = frozenset({"presence", "internet"})  # anomalies issues de ces données, masquées aux lecteurs
 
 
 @dataclass
@@ -28,6 +35,14 @@ class Contexte:
 
     def journal(self) -> dict:
         return {"user_id": self.user.id, "ip": self.ip}
+
+    @property
+    def lecteur(self) -> bool:
+        return self.user.lecteur
+
+    @property
+    def categories_masquees(self) -> frozenset[str]:
+        return CATEGORIES_PRIVEES if self.user.lecteur else frozenset()
 
 
 def adresse_ip(request: Request) -> str | None:
@@ -55,13 +70,24 @@ def contexte(request: Request, db: Session = Depends(get_session)) -> Contexte:
     session_utilisateur, user = ligne
     inactive_depuis = maintenant - session_utilisateur.last_seen_at
     if (session_utilisateur.revoked_at is not None or session_utilisateur.expires_at <= maintenant
-            or inactive_depuis > timedelta(minutes=settings.session_idle_minutes) or not user.is_active):
+            or inactive_depuis > timedelta(minutes=settings.session_idle_minutes) or not user.is_active
+            or (user.expires_at is not None and user.expires_at <= maintenant)):
         raise non_connecte
 
     if request.method not in METHODES_SURES:
         recu = request.headers.get("x-csrf-token", "")
         if not hmac.compare_digest(recu, session_utilisateur.csrf_token):
             raise HTTPException(403, "Jeton de sécurité (CSRF) absent ou invalide. Rechargez la page.")
+
+    if user.lecteur:
+        chemin = request.scope["path"]  # chemin décodé, celui que le routeur utilise
+        ecriture = request.method not in METHODES_SURES and chemin not in ECRITURES_PERMISES_LECTEUR
+        if ecriture or chemin.startswith(LECTURES_INTERDITES_LECTEUR):
+            # Refus journalisé : une tentative de modification par un lecteur doit rester visible
+            journaliser(db, "lecteur_refus", user_id=user.id, ip=adresse_ip(request), entite=user,
+                        apres={"methode": request.method, "chemin": chemin[:200]})
+            db.commit()
+            raise HTTPException(403, "Accès en lecture seule : cette action n'est pas autorisée pour ce compte.")
 
     if inactive_depuis > timedelta(seconds=60):  # limite les écritures
         session_utilisateur.last_seen_at = maintenant

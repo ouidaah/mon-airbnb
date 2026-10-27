@@ -6,10 +6,12 @@ import { Badge, Etat, Montant } from "../components/ui";
 import { formaterDate, STATUTS_DEPENSE } from "../lib/format";
 import type { Categorie, Depense } from "../lib/types";
 import { useApi } from "../lib/useApi";
+import { useLectureSeule } from "../lib/session";
 
 type Liste = { depenses: Depense[]; total_par_devise: Record<string, string>; nombre: number };
 
 export default function Depenses() {
+  const lecteur = useLectureSeule();
   const [parametres, setParametres] = useSearchParams();
   const [creation, setCreation] = useState(false);
   const { donnees, erreur, chargement, recharger } = useApi<Liste>(`/api/depenses?${parametres.toString()}`);
@@ -27,7 +29,7 @@ export default function Depenses() {
     <>
       <div className="ligne-titre">
         <h1>Dépenses</h1>
-        <button onClick={() => setCreation(!creation)}>{creation ? "Fermer" : "+ Nouvelle"}</button>
+        {!lecteur && <button onClick={() => setCreation(!creation)}>{creation ? "Fermer" : "+ Nouvelle"}</button>}
       </div>
       {creation && (
         <section className="carte">
