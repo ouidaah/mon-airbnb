@@ -2,7 +2,7 @@
 
 Statut : **Sprints 0 à 7 validés** (23/10/2026) ; application en exploitation. Recette : [docs/12-recette.md](docs/12-recette.md).
 
-En cours : **Sprint 9 — accès en lecture seule pour un cabinet d'audit ou comptable** (développé le 27/10/2026, à valider par la CI puis à déployer) : [plan et décisions D29 à D32](docs/06-backlog-sprints.md), [procédure](docs/exploitation.md). Sprint 8 (comptes rendus par e-mail) : en attente de validation de D25 à D28.
+Sprint 9 — **accès en lecture seule pour un cabinet d'audit ou comptable** : **déployé le 27/10/2026** (migration 0012), à valider par le propriétaire. CI : 195 tests serveur, 25 tests d'écran, 7 parcours iPhone. Gestion dans Plus → Accès du cabinet ; [plan et décisions D29 à D32](docs/06-backlog-sprints.md), [procédure](docs/exploitation.md). Sprint 8 (comptes rendus par e-mail) : en attente de validation de D25 à D28.
 
 À venir : **intégration de la serrure Nuki** — commandée le 24/10/2026, à intégrer après livraison et installation (le moteur de présence accepte déjà une source « nuki ») ; OCR des factures (D19, quand la conciergerie les transmettra).
 
