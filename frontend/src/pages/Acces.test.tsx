@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, vi } from "vitest";
@@ -30,6 +30,10 @@ test("création d'un accès : mot de passe redemandé, identifiants affichés un
       comptes = [{ ...COMPTE, actif: false, revoque: true }];
       return repondre(200, comptes[0]);
     }
+    if (init?.method === "POST" && url.endsWith("/reactiver")) {
+      comptes = [COMPTE];
+      return repondre(200, { compte: COMPTE, mot_de_passe: "Nouv1-Mot2d-Passe-Abc34" });
+    }
     return repondre(200, comptes);
   }));
 
@@ -56,4 +60,11 @@ test("création d'un accès : mot de passe redemandé, identifiants affichés un
   await userEvent.click(screen.getByRole("button", { name: "Révoquer" }));
   expect(await screen.findByText("Révoqué")).toBeInTheDocument();
   expect(appels.some((a) => a.url === "/api/comptes/lecteurs/7/revoquer")).toBe(true);
+
+  // Compte révoqué : réactivation avec un nouveau mot de passe, affiché une seule fois
+  await userEvent.click(screen.getByRole("button", { name: "Réactiver" }));
+  await userEvent.type(screen.getByLabelText("Votre mot de passe"), "Mon-mot-de-passe-2026");
+  await userEvent.click(within(screen.getByRole("form", { name: "Réactiver cabinet-y" })).getByRole("button", { name: "Réactiver" }));
+  expect(await screen.findByRole("region", { name: "Identifiants du cabinet" })).toHaveTextContent("Nouv1-Mot2d-Passe-Abc34");
+  expect(appels.at(-2)?.corps).toMatchObject({ mot_de_passe: "Mon-mot-de-passe-2026" });
 });

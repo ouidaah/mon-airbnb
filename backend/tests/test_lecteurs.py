@@ -239,3 +239,47 @@ def test_gestion_des_acces_depuis_l_interface(connecte, db_vide, monkeypatch):
         assert cree["mot_de_passe"] not in journal.scalar()
     assert actions == ["confirmation_echec", "lecteur_cree", "lecteur_refus", "lecteur_refus", "confirmation_echec",
                        "lecteur_prolonge", "lecteur_revoque"]
+
+
+@besoin_db
+def test_reactivation_et_nouveau_mot_de_passe(connecte, db_vide, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.api import comptes as api_comptes
+    notifications = []
+    monkeypatch.setattr(api_comptes, "notifier", lambda sujet, corps: notifications.append(sujet) or "envoyée")
+    dans_30_jours = f"{datetime.now(UTC) + timedelta(days=30):%Y-%m-%d}"
+    cree = connecte.post("/api/comptes/lecteurs", json={"username": "amzath", "organisation": "Cabinet",
+                                                        "dernier_jour": dans_30_jours, "mot_de_passe": MOT_DE_PASSE})
+    identifiant = cree.json()["compte"]["id"]
+    connecte.post(f"/api/comptes/lecteurs/{identifiant}/revoquer")
+    # Recréer sous le même identifiant est refusé : il faut réactiver
+    assert connecte.post("/api/comptes/lecteurs", json={"username": "amzath", "dernier_jour": dans_30_jours,
+                                                        "mot_de_passe": MOT_DE_PASSE}).status_code == 422
+
+    dans_60_jours = f"{datetime.now(UTC) + timedelta(days=60):%Y-%m-%d}"
+    assert connecte.post(f"/api/comptes/lecteurs/{identifiant}/reactiver",
+                         json={"dernier_jour": dans_60_jours, "mot_de_passe": "mauvais"}).status_code == 400
+    reactive = connecte.post(f"/api/comptes/lecteurs/{identifiant}/reactiver",
+                             json={"dernier_jour": dans_60_jours, "mot_de_passe": MOT_DE_PASSE}).json()
+    assert reactive["compte"]["actif"] is True and reactive["compte"]["dernier_jour"] == dans_60_jours
+    assert reactive["mot_de_passe"] != cree.json()["mot_de_passe"]
+
+    cabinet = TestClient(app)
+    ancien = {"username": "amzath", "password": cree.json()["mot_de_passe"]}
+    assert cabinet.post("/api/auth/login", json=ancien).status_code == 401  # l'ancien mot de passe ne sert plus
+    assert cabinet.post("/api/auth/login", json={**ancien, "password": reactive["mot_de_passe"]}).status_code == 200
+    assert cabinet.get("/api/comptes-rendus").status_code == 200
+
+    # Compte actif : nouveau mot de passe, la session en cours est fermée
+    nouveau = connecte.post(f"/api/comptes/lecteurs/{identifiant}/reactiver",
+                            json={"dernier_jour": dans_60_jours, "mot_de_passe": MOT_DE_PASSE}).json()
+    assert cabinet.get("/api/comptes-rendus").status_code == 401
+    assert notifications == ["Accès en lecture seule créé : amzath", "Accès en lecture seule réactivé : amzath",
+                             "Nouveau mot de passe : amzath"]
+    with db_vide.connect() as c:
+        journal = c.execute(text("SELECT coalesce(string_agg(before::text || after::text, ''), '') FROM audit_log"))
+        assert nouveau["mot_de_passe"] not in journal.scalar()
+        actions = c.execute(text("SELECT action FROM audit_log WHERE action LIKE 'lecteur_%' ORDER BY id"))
+        assert list(actions.scalars()) == ["lecteur_cree", "lecteur_revoque", "lecteur_reactive",
+                                           "lecteur_nouveau_mot_de_passe"]

@@ -94,13 +94,35 @@ def prolonger(user_id: int, donnees: ProlongationIn, ctx: Contexte = Depends(con
     _confirmer(ctx, donnees.mot_de_passe)
     user = _lecteur(ctx, user_id)
     if not user.is_active:
-        raise HTTPException(409, "Ce compte est révoqué : créez un nouvel accès.")
+        raise HTTPException(409, "Ce compte est révoqué : réactivez-le.")
     try:
         comptes.prolonger(ctx.db, user, donnees.dernier_jour, **ctx.journal())
     except comptes.CompteRefuse as refus:
         raise HTTPException(422, str(refus)) from None
     ctx.db.commit()
     return _compte(user)
+
+
+@router.post("/comptes/lecteurs/{user_id}/reactiver")
+def reactiver(user_id: int, donnees: ProlongationIn, ctx: Contexte = Depends(contexte)):
+    """Réactivation d'un compte révoqué ou expiré, ou nouveau mot de passe : affiché une seule fois."""
+    _proprietaire(ctx)
+    _confirmer(ctx, donnees.mot_de_passe)
+    user = _lecteur(ctx, user_id)
+    etait_actif = comptes.actif(user)
+    mot_de_passe = comptes.generer_mot_de_passe()
+    try:
+        comptes.reactiver(ctx.db, user, mot_de_passe, donnees.dernier_jour, **ctx.journal())
+    except comptes.CompteRefuse as refus:
+        raise HTTPException(422, str(refus)) from None
+    ctx.db.commit()
+    action = "Nouveau mot de passe" if etait_actif else "Accès en lecture seule réactivé"
+    notifier(f"{action} : {user.username}",
+             f"{action} depuis l'application pour « {user.username} »"
+             f"{f' ({user.organisation})' if user.organisation else ''}, valable jusqu'au "
+             f"{donnees.dernier_jour:%d/%m/%Y} inclus.\n\nSi vous n'êtes pas à l'origine de cette action, "
+             "révoquez ce compte dans Plus → Accès du cabinet et changez votre mot de passe.")
+    return {"compte": _compte(user), "mot_de_passe": mot_de_passe}
 
 
 @router.post("/comptes/lecteurs/{user_id}/revoquer")

@@ -76,6 +76,20 @@ def revoquer(db: Session, user: AppUser, **journal) -> None:
     journaliser(db, "lecteur_revoque", entite=user, **journal)
 
 
+def reactiver(db: Session, user: AppUser, mot_de_passe: str, dernier: date, **journal) -> None:
+    """Nouveau mot de passe et nouvelle date de fin : rouvre un accès révoqué ou expiré, ou remplace un mot de passe
+    perdu. L'ancien mot de passe ne fonctionne plus et les sessions ouvertes sont fermées."""
+    fin = fin_d_acces(dernier)
+    etait_actif = actif(user)
+    user.password_hash = hacher(mot_de_passe)
+    user.is_active = True
+    user.expires_at = fin
+    db.execute(update(UserSession).where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
+               .values(revoked_at=datetime.now(UTC)))
+    journaliser(db, "lecteur_nouveau_mot_de_passe" if etait_actif else "lecteur_reactive", entite=user, **journal,
+                apres={"dernier_jour": dernier.isoformat()})
+
+
 def lecteur(db: Session, *, username: str | None = None, user_id: int | None = None) -> AppUser | None:
     requete = select(AppUser).where(AppUser.role == "lecteur")
     requete = requete.where(AppUser.id == user_id) if user_id is not None else \

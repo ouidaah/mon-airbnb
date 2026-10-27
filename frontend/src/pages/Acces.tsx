@@ -29,7 +29,7 @@ function AfficheUneFois({ id, onFerme }: { id: Identifiants; onFerme: () => void
   const copier = (texte: string) => navigator.clipboard?.writeText(texte);
   return (
     <section className="carte carte-alerte" aria-label="Identifiants du cabinet">
-      <h2>Accès créé pour {id.compte.username}</h2>
+      <h2>Identifiants de {id.compte.username}</h2>
       <p className="alerte">
         Notez ce mot de passe maintenant : il ne sera plus jamais affiché. Transmettez-le au cabinet séparément de
         l'identifiant (par exemple l'un par e-mail, l'autre par téléphone).
@@ -96,8 +96,9 @@ function Creation({ onCree }: { onCree: (id: Identifiants) => void }) {
   );
 }
 
-function LigneCompte({ c, onChange }: { c: Compte; onChange: () => void }) {
-  const [prolonger, setProlonger] = useState(false);
+function LigneCompte({ c, onChange, onIdentifiants }: { c: Compte; onChange: () => void; onIdentifiants: (id: Identifiants) => void }) {
+  // Prolonger : même mot de passe. Réactiver (révoqué, expiré) ou nouveau mot de passe (actif) : mot de passe régénéré
+  const [mode, setMode] = useState<"prolonger" | "reactiver" | null>(null);
   const [dernierJour, setDernierJour] = useState(dansJours(90));
   const [motDePasse, setMotDePasse] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
@@ -106,7 +107,7 @@ function LigneCompte({ c, onChange }: { c: Compte; onChange: () => void }) {
     setErreur(null);
     try {
       await action();
-      setProlonger(false);
+      setMode(null);
       onChange();
     } catch (err) {
       setErreur((err as Error).message);
@@ -114,6 +115,8 @@ function LigneCompte({ c, onChange }: { c: Compte; onChange: () => void }) {
       setMotDePasse("");
     }
   };
+
+  const titre = mode === "prolonger" ? "Prolonger" : c.actif ? "Nouveau mot de passe" : "Réactiver";
 
   const revoquer = () => {
     if (window.confirm(`Couper immédiatement l'accès de ${c.username} ?`)) {
@@ -131,25 +134,41 @@ function LigneCompte({ c, onChange }: { c: Compte; onChange: () => void }) {
         {c.revoque ? "Accès coupé" : `Jusqu'au ${formaterDate(c.dernier_jour)} inclus`} · créé le {formaterDate(c.cree_le)} ·{" "}
         {c.derniere_connexion ? `dernière connexion le ${formaterDate(c.derniere_connexion)}` : "jamais connecté"}
       </p>
-      {!c.revoque && !prolonger && (
+      {!mode && (
         <p>
-          <button className="secondaire" onClick={() => setProlonger(true)}>Prolonger</button>{" "}
-          <button className="danger" onClick={revoquer}>Révoquer</button>
+          {c.actif ? (
+            <>
+              <button className="secondaire" onClick={() => setMode("prolonger")}>Prolonger</button>{" "}
+              <button className="secondaire" onClick={() => setMode("reactiver")}>Nouveau mot de passe</button>{" "}
+              <button className="danger" onClick={revoquer}>Révoquer</button>
+            </>
+          ) : (
+            <button onClick={() => setMode("reactiver")}>Réactiver</button>
+          )}
         </p>
       )}
-      {prolonger && (
-        <form className="grille-champs" aria-label={`Prolonger ${c.username}`} onSubmit={(e) => {
+      {mode && (
+        <form className="grille-champs" aria-label={`${titre} ${c.username}`} onSubmit={(e) => {
           e.preventDefault();
-          agir(() => api(`/api/comptes/lecteurs/${c.id}/prolonger`, { methode: "POST", corps: { dernier_jour: dernierJour, mot_de_passe: motDePasse } }));
+          const corps = { dernier_jour: dernierJour, mot_de_passe: motDePasse };
+          agir(async () => {
+            if (mode === "prolonger") return api(`/api/comptes/lecteurs/${c.id}/prolonger`, { methode: "POST", corps });
+            onIdentifiants(await api<Identifiants>(`/api/comptes/lecteurs/${c.id}/reactiver`, { methode: "POST", corps }));
+          });
         }}>
+          {mode === "reactiver" && (
+            <p className="pleine-largeur discret">
+              Un nouveau mot de passe sera généré et affiché une seule fois ; l'ancien ne fonctionnera plus.
+            </p>
+          )}
           <Champ libelle="Nouveau dernier jour">
             <input type="date" value={dernierJour} onChange={(e) => setDernierJour(e.target.value)} min={dansJours(0)} max={dansJours(365)} required />
           </Champ>
           <Champ libelle="Votre mot de passe">
             <input type="password" value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} autoComplete="current-password" required />
           </Champ>
-          <button type="submit">Prolonger</button>{" "}
-          <button type="button" className="secondaire" onClick={() => setProlonger(false)}>Abandonner</button>
+          <button type="submit">{titre}</button>{" "}
+          <button type="button" className="secondaire" onClick={() => setMode(null)}>Abandonner</button>
         </form>
       )}
       <Erreur message={erreur} />
@@ -172,7 +191,7 @@ export default function Acces() {
       <p className="discret">
         Un cabinet d'audit ou comptable consulte l'application <strong>sans pouvoir rien modifier</strong>. Il ne voit
         ni la présence (caméra) ni le relevé internet. Ses connexions, consultations et exports sont enregistrés au
-        journal. Vous recevez un e-mail à chaque création d'accès.
+        journal. Vous recevez un e-mail à chaque création ou réactivation d'accès.
       </p>
       {identifiants && <AfficheUneFois id={identifiants} onFerme={() => setIdentifiants(null)} />}
       {creation && !identifiants && (
@@ -180,7 +199,7 @@ export default function Acces() {
       )}
       <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0 && "Aucun accès pour l'instant."}>
         <ul className="liste">
-          {donnees?.map((c) => <LigneCompte key={c.id} c={c} onChange={recharger} />)}
+          {donnees?.map((c) => <LigneCompte key={c.id} c={c} onChange={recharger} onIdentifiants={setIdentifiants} />)}
         </ul>
       </Etat>
     </>
