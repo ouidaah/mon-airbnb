@@ -302,3 +302,55 @@ button.pastille { font-weight: 400; }
 .details-depense summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; color: var(--accent); font-weight: 600; }
 .details-depense[open] { padding-bottom: 1rem; }
 .bouton-principal { min-height: 48px; font-size: 1.05rem; }
+
+/* Navigation en 5 espaces (08/11/2026) */
+.navigation a { min-width: 0; flex: 1; padding: 0.3rem 0.1rem; font-size: 0.7rem; min-height: 44px; justify-content: center; }
+.navigation a svg { flex: none; }
+@media (min-width: 800px) {
+  .navigation a { flex: none; font-size: 0.95rem; min-height: 0; padding: 0.6rem 0.4rem; }
+  .navigation a svg { width: 20px; height: 20px; }
+}
+
+/* Bouton « + » et ses trois raccourcis */
+.ajout { position: fixed; right: 16px; bottom: calc(4.75rem + env(safe-area-inset-bottom)); z-index: 9; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; }
+.ajout-bouton {
+  width: 56px; height: 56px; border-radius: 28px; padding: 0; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+.ajout-menu {
+  list-style: none; margin: 0; padding: 0.35rem; background: var(--surface); border: 1px solid var(--bordure);
+  border-radius: var(--rayon); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); min-width: 15rem;
+}
+.ajout-menu a { display: flex; align-items: center; min-height: 44px; padding: 0 0.85rem; border-radius: 8px; color: var(--texte); text-decoration: none; }
+.ajout-menu a:hover { background: var(--fond); }
+@media (min-width: 800px) { .ajout { bottom: 1.5rem; right: 1.5rem; } }
+.notifications { bottom: calc(9rem + env(safe-area-inset-bottom)); }
+
+/* Listes de liens groupées (Argent, Contrôle, Réglages) */
+.liste-liens { margin-bottom: 1.25rem; }
+.liste-liens h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--discret); margin: 0 0 0.4rem 0.25rem; }
+.liste-liens ul { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--bordure); border-radius: var(--rayon); overflow: hidden; }
+.liste-liens li + li { border-top: 1px solid var(--bordure); }
+.liste-liens a { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 52px; padding: 0.5rem 1rem; color: var(--texte); text-decoration: none; }
+.liste-liens a:hover { background: var(--fond); }
+.liste-liens a > span:first-child { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.liste-liens small { font-size: 0.8rem; }
+.chevron { color: var(--discret); font-size: 1.3rem; line-height: 1; }
+
+/* Aujourd'hui */
+.surtitre { margin: 0.5rem 0 0; font-size: 0.85rem; }
+.surtitre + h1 { margin-top: 0.1rem; }
+.actions-du-jour { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+.action { display: flex; gap: 0.75rem; align-items: flex-start; margin-bottom: 0.6rem; }
+.action h3 { margin: 0 0 0.2rem; font-size: 1rem; }
+.action p { margin: 0 0 0.6rem; color: var(--discret); font-size: 0.92rem; }
+.action .bouton { min-height: 44px; display: inline-flex; align-items: center; }
+.action-rang {
+  flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 0.9rem; background: var(--attention-fond); color: var(--attention);
+}
+.action-important .action-rang { background: var(--alerte-fond); color: var(--alerte); }
+.rien { color: var(--ok); }
+.rien-a-signaler { margin: 0.25rem 0 1.25rem; }
+.lien-ligne { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
+.deconnexion p { margin-top: 0; }

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 import { equivalentEuros, formaterMontant } from "../lib/montants";
 import { useEuros } from "../lib/preferences";
@@ -73,5 +74,31 @@ export function Fiabilite({ type }: { type: "declare" | "verifie" | "estime" }) 
     <Badge ton={type === "verifie" ? "ok" : "attention"}>
       {textes[type]}
     </Badge>
+  );
+}
+
+export type LienListe = { vers: string; libelle: string; aide?: string; masque?: boolean };
+
+/** Groupe de liens en liste (pages Argent, Contrôle, Réglages) : un titre, puis une ligne par destination. */
+export function ListeLiens({ titre, liens }: { titre: string; liens: LienListe[] }) {
+  const visibles = liens.filter((l) => !l.masque);
+  if (!visibles.length) return null;
+  return (
+    <section className="liste-liens" aria-label={titre}>
+      <h2>{titre}</h2>
+      <ul>
+        {visibles.map((l) => (
+          <li key={l.vers}>
+            <Link to={l.vers}>
+              <span>
+                <span className="liste-liens-libelle">{l.libelle}</span>
+                {l.aide && <small className="discret">{l.aide}</small>}
+              </span>
+              <span aria-hidden="true" className="chevron">›</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

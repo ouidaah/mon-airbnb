@@ -1,7 +1,6 @@
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router-dom";
 
-import { Badge, Champ, Erreur } from "../components/ui";
+import { Badge, Champ, Erreur, ListeLiens } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate, NATURES } from "../lib/format";
 import type { Categorie, Fournisseur } from "../lib/types";
@@ -203,6 +202,7 @@ function Affichage() {
         Afficher l'équivalent en euros à côté des montants
       </label>
       <p className="discret">Parité fixe : 1 € = 655,957 FCFA. Les calculs restent faits en FCFA. Réglage propre à cet appareil.</p>
+      <p className="discret">Sur iPhone, pour ouvrir Mon Airbnb comme une application : dans Safari, Partager → « Sur l'écran d'accueil ».</p>
     </section>
   );
 }
@@ -211,22 +211,11 @@ export default function Parametres({ utilisateur, onDeconnexion }: { utilisateur
   const lecteur = useLectureSeule();
   return (
     <>
-      <h1>Plus</h1>
-      <section className="carte">
-        <p>Connecté en tant que <strong>{utilisateur}</strong></p>
-        <p><Link to="/anomalies">Points à vérifier</Link></p>
-        <p><Link to="/rapport">Rapport mensuel (PDF)</Link></p>
-        <p><Link to="/contrat">Contrat de conciergerie</Link></p>
-        <p><Link to="/versements">Versements reçus de la conciergerie</Link></p>
-        {!lecteur && <p><Link to="/imports">Importer un export Airbnb (CSV)</Link></p>}
-        <p><Link to="/rapprochement">Contrôle Airbnb ↔ comptes rendus</Link></p>
-        {!lecteur && <p><Link to="/presence">Présence (caméra)</Link></p>}
-        {!lecteur && <p><Link to="/internet">Internet (rechargements Isocel)</Link></p>}
-        <p><Link to="/exports">Exports (Excel, CSV)</Link></p>
-        {!lecteur && <p><Link to="/acces">Accès du cabinet (lecture seule)</Link></p>}
-        {!lecteur && <p><Link to="/sante">Santé de l'application</Link></p>}
-        <button className="secondaire" onClick={onDeconnexion}>Se déconnecter</button>
-      </section>
+      <h1>Réglages</h1>
+      <ListeLiens titre="Accès et sécurité" liens={[
+        { vers: "/acces", libelle: "Accès du cabinet", aide: "Comptes en lecture seule", masque: lecteur },
+        { vers: "/sante", libelle: "Santé de l'application", aide: "Sauvegardes, tâches, notifications", masque: lecteur },
+      ]} />
       <Affichage />
       {!lecteur && (
         <>
@@ -236,6 +225,10 @@ export default function Parametres({ utilisateur, onDeconnexion }: { utilisateur
         </>
       )}
       <MotDePasse />
+      <section className="carte deconnexion">
+        <p>Connecté en tant que <strong>{utilisateur}</strong></p>
+        <button className="secondaire" onClick={onDeconnexion}>Se déconnecter</button>
+      </section>
     </>
   );
 }

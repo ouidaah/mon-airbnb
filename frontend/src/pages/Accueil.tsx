@@ -1,96 +1,148 @@
 import { Link } from "react-router-dom";
 
-import { Badge, Etat, Fiabilite, Montant } from "../components/ui";
+import { Etat, Fiabilite, Montant, Squelette } from "../components/ui";
 import WidgetEcarts from "../components/WidgetEcarts";
-import { A_VERIFIER } from "./Rapprochement";
 import { formaterDate } from "../lib/format";
 import type { CompteRendu, Solde } from "../lib/types";
 import { useApi } from "../lib/useApi";
 import { useLectureSeule } from "../lib/session";
 
+// « Aujourd'hui » : d'abord ce qu'il y a à faire, chaque point avec son action ; ensuite la situation financière.
+
+type Point = {
+  id: number; regle: string; gravite: "important" | "a_verifier" | "info"; titre: string; message: string;
+  statement_id: number | null; expense_id: number | null;
+};
+type Action = { cle: string; titre: string; detail: string; vers: string; bouton: string; gravite: Point["gravite"] };
+
+const MAXIMUM = 3;
+const ACTIONS: Record<string, { vers: string; bouton: string; boutonLecteur?: string }> = {
+  retard: { vers: "/comptes-rendus/nouveau", bouton: "Saisir le compte rendu", boutonLecteur: "Voir les comptes rendus" },
+  solde: { vers: "/versements", bouton: "Enregistrer un versement", boutonLecteur: "Voir les versements" },
+  commission_loyer: { vers: "/regularisation", bouton: "Voir le calcul" },
+  justificatifs: { vers: "/depenses?sans_justificatif=true", bouton: "Voir les dépenses" },
+  airbnb: { vers: "/rapprochement", bouton: "Voir le contrôle Airbnb" },
+  calendrier: { vers: "/reservations", bouton: "Voir le calendrier" },
+  presence: { vers: "/presence", bouton: "Voir la présence" },
+  internet: { vers: "/internet", bouton: "Voir les rechargements" },
+};
+
+/** Points ouverts → actions : un point par règle (les justificatifs de chaque compte rendu n'en font qu'un). */
+export function actionsDuJour(points: Point[], lecteur: boolean): Action[] {
+  const vues = new Map<string, Action>();
+  for (const p of points) {
+    if (p.gravite === "info") continue;
+    const regroupe = p.regle === "justificatifs";
+    const cle = regroupe ? p.regle : `${p.regle}:${p.id}`;
+    const existante = vues.get(cle);
+    if (existante) {
+      const n = Number(existante.titre.match(/^\d+/)?.[0] ?? 1) + 1;
+      existante.titre = `${n} comptes rendus sans factures jointes`;
+      continue;
+    }
+    const regle = ACTIONS[p.regle];
+    const vers = regle?.vers === "/comptes-rendus/nouveau" && lecteur ? "/comptes-rendus"
+      : regle?.vers ?? (p.statement_id ? `/comptes-rendus/${p.statement_id}` : p.expense_id ? `/depenses/${p.expense_id}` : "/anomalies");
+    vues.set(cle, {
+      cle, titre: regroupe ? "1 compte rendu sans factures jointes" : p.titre, detail: p.message, vers, gravite: p.gravite,
+      bouton: (lecteur && regle?.boutonLecteur) || regle?.bouton || "Voir le détail",
+    });
+  }
+  return [...vues.values()];
+}
+
+function aujourdhuiEnToutesLettres(): string {
+  const texte = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  return texte.charAt(0).toUpperCase() + texte.slice(1);
+}
+
 export default function Accueil() {
   const lecteur = useLectureSeule();
+  const points = useApi<Point[]>("/api/anomalies");
   const solde = useApi<Solde>("/api/conciergerie/solde");
   const comptes = useApi<CompteRendu[]>("/api/comptes-rendus");
-  const sansPiece = useApi<{ nombre: number }>("/api/depenses?sans_justificatif=true&limite=1");
-  const controle = useApi<{ imports: number; synthese: Record<string, { libelle: string; nombre: number }> }>(
-    "/api/rapprochement/airbnb");
-  const points = useApi<{ gravite: string }[]>("/api/anomalies");
-  const importants = points.donnees?.filter((a) => a.gravite === "important").length ?? 0;
-  const aVerifier = Object.entries(controle.donnees?.synthese ?? {}).filter(([cle]) => A_VERIFIER.includes(cle));
+  const actions = actionsDuJour(points.donnees ?? [], lecteur);
+  const rienCote = (points.donnees ?? []).every((p) => !["airbnb", "calendrier", "internet"].includes(p.regle));
   const s = solde.donnees;
   const dernier = comptes.donnees?.at(-1);
-  const avecEcarts = comptes.donnees?.filter((c) => c.ecarts.length > 0).length ?? 0;
 
   return (
     <>
-      <h1>Accueil</h1>
-      <Etat chargement={solde.chargement} erreur={solde.erreur} onReessayer={solde.recharger}
-        vide={s?.nombre_comptes_rendus === 0 && "Aucun compte rendu saisi. Commencez par saisir ou reprendre les comptes rendus de la conciergerie."}>
-        {s && (
-          <section className="carte carte-forte" aria-label="Solde dû par la conciergerie">
-            <div className="ligne-titre">
-              <h2>Solde dû par la conciergerie</h2>
-              <Fiabilite type="declare" />
-            </div>
-            <p className="chiffre-cle"><Montant valeur={s.solde_du_declare} /></p>
-            <dl className="details">
-              <dt>Parts annoncées ({s.nombre_comptes_rendus} comptes rendus)</dt>
-              <dd><Montant valeur={s.parts_declarees} /></dd>
-              <dt>Versements reçus</dt>
-              <dd><Montant valeur={s.versements_recus} /></dd>
-              {s.regularisation_commission && (
-                <>
-                  <dt>Commission à régulariser (loyer déduit)</dt>
-                  <dd>+ <Montant valeur={s.regularisation_commission} /></dd>
-                  <dt><strong>Solde dû après régularisation</strong></dt>
-                  <dd><strong><Montant valeur={s.solde_du_regularise} /></strong></dd>
-                </>
-              )}
-              {s.plus_ancienne_part_non_versee && (
-                <>
-                  <dt>Part non versée la plus ancienne</dt>
-                  <dd>période close le {formaterDate(s.plus_ancienne_part_non_versee)}</dd>
-                </>
-              )}
-            </dl>
-            <p className="discret">
-              Calculé à partir des parts annoncées dans chaque compte rendu, moins les versements enregistrés.{" "}
-              <Link to="/versements">{lecteur ? "Versements reçus" : "Enregistrer un versement reçu"}</Link>
-              {s.regularisation_commission && <> · <Link to="/regularisation">Détail de la régularisation</Link></>}
-            </p>
-          </section>
-        )}
-      </Etat>
+      <p className="discret surtitre">{aujourdhuiEnToutesLettres()} · Zogbo</p>
+      <h1>Aujourd'hui</h1>
 
-      {s && comptes.donnees && comptes.donnees.length > 0 && <WidgetEcarts comptes={comptes.donnees} solde={s} />}
-
-      <Link to="/anomalies" className="carte lien-carte carte-alerte" aria-label="Points à vérifier">
+      <section aria-labelledby="a-traiter">
         <div className="ligne-titre">
-          <h2>Points à vérifier</h2>
-          <span className="chiffre-cle">{points.donnees?.length ?? "…"}</span>
+          <h2 id="a-traiter">À traiter</h2>
+          {actions.length > MAXIMUM && <Link to="/anomalies">Tout voir ({actions.length})</Link>}
         </div>
-        {importants > 0 && <Badge ton="alerte">{importants} important(s)</Badge>}
-        <p className="discret">Comptes rendus, Airbnb, calendrier, justificatifs, retards : tout au même endroit, avec un message prêt pour la conciergerie.</p>
-      </Link>
+        {points.chargement ? <Squelette lignes={3} /> : points.erreur ? (
+          <Etat chargement={false} erreur={points.erreur} onReessayer={points.recharger}>{null}</Etat>
+        ) : actions.length === 0 ? (
+          <p className="carte rien">Rien à traiter : tous les contrôles sont à jour.</p>
+        ) : (
+          <ol className="actions-du-jour">
+            {actions.slice(0, MAXIMUM).map((a, i) => (
+              <li key={a.cle} className={`carte action action-${a.gravite}`}>
+                <span className="action-rang" aria-hidden="true">{i + 1}</span>
+                <div>
+                  <h3>{a.titre}</h3>
+                  <p>{a.detail}</p>
+                  <Link to={a.vers} className={`bouton ${i === 0 ? "" : "secondaire"}`}>{a.bouton}</Link>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+        {!points.chargement && !points.erreur && rienCote && (
+          <p className="discret rien-a-signaler">
+            <span aria-hidden="true">✓ </span>{lecteur ? "Airbnb et calendrier" : "Airbnb, calendrier et internet"} : rien à signaler.
+          </p>
+        )}
+      </section>
 
-      <section className="grille">
-        <Link to="/comptes-rendus" className="carte lien-carte">
-          <h2>Comptes rendus</h2>
-          {dernier ? (
-            <p>Dernier : n°{dernier.number}, période close le {formaterDate(dernier.period_end)}</p>
-          ) : <p className="discret">Aucun</p>}
-          {avecEcarts > 0 && <Badge ton="alerte">{avecEcarts} avec écarts à vérifier</Badge>}
-        </Link>
-        <Link to="/rapprochement" className="carte lien-carte">
-          <h2>Contrôle Airbnb</h2>
-          {controle.donnees?.imports === 0 && <p className="discret">Aucun export Airbnb importé.</p>}
-          {controle.donnees && controle.donnees.imports > 0 && aVerifier.length === 0 && <Badge ton="ok">Tout concorde</Badge>}
-          {aVerifier.map(([cle, s]) => <Badge key={cle} ton="alerte">{s.nombre} · {s.libelle}</Badge>)}
-        </Link>
-        <Link to="/depenses?sans_justificatif=true" className="carte lien-carte">
-          <h2>Justificatifs</h2>
-          <p>{sansPiece.donnees?.nombre ?? "…"} dépense(s) sans justificatif</p>
+      <section aria-labelledby="situation">
+        <h2 id="situation">Situation</h2>
+        <Etat chargement={solde.chargement} erreur={solde.erreur} onReessayer={solde.recharger}
+          vide={s?.nombre_comptes_rendus === 0 && "Aucun compte rendu saisi. Commencez par saisir ou reprendre les comptes rendus de la conciergerie."}>
+          {s && (
+            <section className="carte carte-forte" aria-label="Solde dû par la conciergerie">
+              <div className="ligne-titre">
+                <h3>Solde dû par la conciergerie</h3>
+                <Fiabilite type="declare" />
+              </div>
+              <p className="chiffre-cle"><Montant valeur={s.solde_du_regularise ?? s.solde_du_declare} /></p>
+              <dl className="details">
+                <dt>Parts annoncées ({s.nombre_comptes_rendus} comptes rendus)</dt>
+                <dd><Montant valeur={s.parts_declarees} /></dd>
+                <dt>Versements reçus</dt>
+                <dd><Montant valeur={s.versements_recus} /></dd>
+                {s.regularisation_commission && (
+                  <>
+                    <dt>Commission à régulariser (loyer déduit)</dt>
+                    <dd>+ <Montant valeur={s.regularisation_commission} /></dd>
+                  </>
+                )}
+                {s.plus_ancienne_part_non_versee && (
+                  <>
+                    <dt>Part non versée la plus ancienne</dt>
+                    <dd>période close le {formaterDate(s.plus_ancienne_part_non_versee)}</dd>
+                  </>
+                )}
+                {dernier && (
+                  <>
+                    <dt>Dernier compte rendu</dt>
+                    <dd>n°{dernier.number}, période close le {formaterDate(dernier.period_end)}</dd>
+                  </>
+                )}
+              </dl>
+            </section>
+          )}
+        </Etat>
+        {s && comptes.donnees && comptes.donnees.length > 0 && <WidgetEcarts comptes={comptes.donnees} solde={s} />}
+        <Link to="/tableau" className="carte lien-carte lien-ligne">
+          <span>Revenus, dépenses et résultat par mois</span>
+          <span aria-hidden="true" className="chevron">›</span>
         </Link>
       </section>
     </>

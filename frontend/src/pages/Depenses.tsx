@@ -15,7 +15,16 @@ const PAGE = 100; // dépenses par page ; le nombre et les totaux portent sur to
 export default function Depenses() {
   const lecteur = useLectureSeule();
   const [parametres, setParametres] = useSearchParams();
-  const [creation, setCreation] = useState(false);
+  // Arrivée par le bouton « + » (?nouvelle=1) : formulaire ouvert d'emblée (sauf en lecture seule)
+  const [creation, setCreation] = useState(() => parametres.get("nouvelle") === "1" && !lecteur);
+  useEffect(() => {
+    if (parametres.has("nouvelle")) {
+      if (!lecteur) setCreation(true); // aussi quand on est déjà sur cet écran
+      const p = new URLSearchParams(parametres);
+      p.delete("nouvelle");
+      setParametres(p, { replace: true });
+    }
+  }, [parametres, setParametres, lecteur]);
   const { donnees, erreur, chargement, recharger } = useApi<Liste>(`/api/depenses?${parametres.toString()}&limite=${PAGE}`);
   const [suite, setSuite] = useState<Depense[]>([]);
   const [chargeSuite, setChargeSuite] = useState(false);

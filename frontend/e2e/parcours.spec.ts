@@ -28,17 +28,20 @@ test.beforeEach(async ({ page }) => {
   await seConnecter(page);
 });
 
-test("accueil et tableau de bord : chiffres de l'historique", async ({ page }) => {
+test("aujourd'hui et tableau de bord : actions, chiffres de l'historique", async ({ page }) => {
+  await expect(page.getByRole("heading", { name: "Aujourd'hui" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "À traiter" })).toBeVisible();
   await expect(page.getByText(/3\s221\s158\sFCFA/).first()).toBeVisible(); // parts annoncées et non versées
   await tientDansLaLargeur(page);
-  await page.getByRole("link", { name: /Tableau/ }).click();
+  await page.getByRole("link", { name: /Revenus, dépenses et résultat par mois/ }).click();
   await expect(page.getByText(/4\s679\s389\sFCFA/).first()).toBeVisible(); // revenu net déclaré
   await tientDansLaLargeur(page);
 });
 
 test("saisie d'une dépense puis ajout de sa facture", async ({ page }) => {
-  await page.getByRole("link", { name: /Dépenses/ }).click();
-  await page.getByRole("button", { name: "+ Nouvelle" }).click();
+  // Par le bouton « + », depuis n'importe quel écran
+  await page.getByRole("button", { name: "Ajouter" }).click();
+  await page.getByRole("link", { name: "Nouvelle dépense" }).click();
   const formulaire = page.locator("form").filter({ has: page.getByRole("button", { name: "Enregistrer la dépense" }) });
   // Saisie rapide : montant, libellé, catégorie, date ; les autres champs restent repliés
   await formulaire.getByLabel("Montant", { exact: true }).fill("4500");
@@ -88,7 +91,7 @@ test("rapport mensuel PDF et export Excel téléchargés", async ({ page }) => {
 });
 
 test("écrans de contrôle lisibles sur iPhone", async ({ page }) => {
-  for (const chemin of ["/anomalies", "/comptes-rendus", "/reservations", "/internet", "/sante", "/regularisation",
+  for (const chemin of ["/", "/argent", "/controle", "/anomalies", "/comptes-rendus", "/reservations", "/internet", "/sante", "/regularisation",
     "/contrat", "/parametres", "/acces"]) {
     await page.goto(chemin);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();

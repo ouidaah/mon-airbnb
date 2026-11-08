@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { BrowserRouter, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
+import { BoutonAjout, NavigationPrincipale } from "./components/Navigation";
 import { Notifications } from "./components/Notifications";
 import { Squelette } from "./components/ui";
 import { api, definirJetonCsrf } from "./lib/api";
 import { LectureSeule, PAGES_PROPRIETAIRE, type Session } from "./lib/session";
 import Acces from "./pages/Acces";
 import Accueil from "./pages/Accueil";
+import Argent from "./pages/Argent";
+import Controle from "./pages/Controle";
 import CompteRendu from "./pages/CompteRendu";
 import ComptesRendus from "./pages/ComptesRendus";
 import Connexion from "./pages/Connexion";
@@ -27,15 +30,6 @@ import Reservations from "./pages/Reservations";
 import PageSante from "./pages/Sante";
 import TableauDeBord from "./pages/TableauDeBord";
 import Versements from "./pages/Versements";
-
-const NAVIGATION = [
-  { vers: "/", libelle: "Accueil", icone: "⌂" },
-  { vers: "/tableau", libelle: "Tableau", icone: "▥" },
-  { vers: "/comptes-rendus", libelle: "Comptes", icone: "▤" },
-  { vers: "/depenses", libelle: "Dépenses", icone: "₣" },
-  { vers: "/reservations", libelle: "Séjours", icone: "▦" },
-  { vers: "/parametres", libelle: "Plus", icone: "⋯" },
-];
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -83,6 +77,8 @@ export default function App() {
       <main className="contenu">
         <Routes>
           <Route path="/" element={<Accueil />} />
+          <Route path="/argent" element={<Argent />} />
+          <Route path="/controle" element={<Controle />} />
           <Route path="/tableau" element={<TableauDeBord />} />
           <Route path="/comptes-rendus" element={<ComptesRendus />} />
           <Route path="/comptes-rendus/nouveau" element={reserve("/comptes-rendus/nouveau", <NouveauCompteRendu />)} />
@@ -106,14 +102,8 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>
-      <nav className="navigation" aria-label="Navigation principale">
-        {NAVIGATION.map((n) => (
-          <NavLink key={n.vers} to={n.vers} end={n.vers === "/"}>
-            <span aria-hidden="true">{n.icone}</span>
-            {n.libelle}
-          </NavLink>
-        ))}
-      </nav>
+      {!lecteur && <BoutonAjout />}
+      <NavigationPrincipale />
     </BrowserRouter>
     </Notifications>
     </LectureSeule.Provider>

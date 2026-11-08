@@ -44,6 +44,7 @@ test("connexion d'un cabinet : identifiant et mot de passe suffisent, bandeau de
     "GET /api/conciergerie/solde": { status: 200, corps: SOLDE },
     "GET /api/comptes-rendus": { status: 200, corps: [] },
     "GET /api/depenses": { status: 200, corps: { depenses: [], total_par_devise: {}, nombre: 0 } },
+    "GET /api/anomalies": { status: 200, corps: [] },
   });
   render(<App />);
   await userEvent.type(await screen.findByLabelText("Identifiant"), "cabinet");
@@ -59,26 +60,38 @@ test("en lecture seule, les actions de saisie et les pages privées sont masqué
     "GET /api/conciergerie/solde": { status: 200, corps: SOLDE },
     "GET /api/comptes-rendus": { status: 200, corps: [] },
     "GET /api/depenses": { status: 200, corps: { depenses: [], total_par_devise: {}, nombre: 0 } },
+    "GET /api/anomalies": { status: 200, corps: [] },
   });
   render(<App />);
-  expect(await screen.findByRole("link", { name: "Versements reçus" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Aujourd'hui" })).toBeInTheDocument();
+  expect(await screen.findByText("Rien à traiter : tous les contrôles sont à jour.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Ajouter" })).toBeNull(); // pas de bouton « + »
 
   const navigation = screen.getByRole("navigation", { name: "Navigation principale" });
-  await userEvent.click(within(navigation).getByRole("link", { name: /Comptes/ }));
+  await userEvent.click(within(navigation).getByRole("link", { name: "Argent" }));
+  await userEvent.click(await screen.findByRole("link", { name: /Comptes rendus/ }));
   expect(await screen.findByRole("heading", { name: "Comptes rendus" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "+ Saisir" })).toBeNull();
+  // L'onglet reste allumé sur les écrans qu'il regroupe
+  expect(within(navigation).getByRole("link", { name: "Argent" })).toHaveClass("active");
 
-  await userEvent.click(within(navigation).getByRole("link", { name: /Dépenses/ }));
+  await userEvent.click(within(navigation).getByRole("link", { name: "Argent" }));
+  await userEvent.click(await screen.findByRole("link", { name: /^Dépenses/ }));
   expect(await screen.findByRole("heading", { name: "Dépenses" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "+ Nouvelle" })).toBeNull();
 
-  await userEvent.click(within(navigation).getByRole("link", { name: /Plus/ }));
-  expect(await screen.findByRole("link", { name: "Exports (Excel, CSV)" })).toBeInTheDocument();
-  for (const prive of ["Présence (caméra)", "Internet (rechargements Isocel)", "Santé de l'application", "Importer un export Airbnb (CSV)"]) {
+  await userEvent.click(within(navigation).getByRole("link", { name: "Contrôle" }));
+  expect(await screen.findByRole("link", { name: /Points à vérifier/ })).toBeInTheDocument();
+  for (const prive of [/Présence/, /Internet/, /Importer un export Airbnb/]) {
     expect(screen.queryByRole("link", { name: prive })).toBeNull();
   }
+
+  await userEvent.click(within(navigation).getByRole("link", { name: "Réglages" }));
+  expect(await screen.findByRole("heading", { name: "Mot de passe" })).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Catégories de dépenses" })).toBeNull();
-  expect(screen.getByRole("heading", { name: "Mot de passe" })).toBeInTheDocument();
+  for (const prive of [/Accès du cabinet/, /Santé de l'application/]) {
+    expect(screen.queryByRole("link", { name: prive })).toBeNull();
+  }
 });
 
 test("une page privée ouverte par son adresse renvoie à l'accueil", async () => {
@@ -88,9 +101,10 @@ test("une page privée ouverte par son adresse renvoie à l'accueil", async () =
     "GET /api/conciergerie/solde": { status: 200, corps: SOLDE },
     "GET /api/comptes-rendus": { status: 200, corps: [] },
     "GET /api/depenses": { status: 200, corps: { depenses: [], total_par_devise: {}, nombre: 0 } },
+    "GET /api/anomalies": { status: 200, corps: [] },
   });
   render(<App />);
-  expect(await screen.findByRole("link", { name: "Versements reçus" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Aujourd'hui" })).toBeInTheDocument();
   expect(window.location.pathname).toBe("/");
   expect(appels.some((a) => a.url.startsWith("/api/presence"))).toBe(false);
 });
