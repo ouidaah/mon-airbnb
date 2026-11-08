@@ -8,6 +8,8 @@ markers = [
     "db: nécessite une base PostgreSQL de test (variable TEST_DATABASE_URL), exécuté en CI",
 ]
 
+# Lint seulement (ruff check, en CI). Pas de « ruff format » : le style compact du projet (alignements de
+# continuation, appels sur 120 colonnes) est assumé ; reformater changerait ~4 600 lignes sans effet (revue du 08/11/2026).
 [tool.ruff]
 line-length = 120
 target-version = "py312"

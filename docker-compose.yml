@@ -6,6 +6,14 @@
 # - Limites mémoire strictes pour ne pas gêner les autres applications du VPS.
 name: mon-airbnb
 
+# Journaux des conteneurs limités (sinon Docker les conserve sans limite et finit par remplir le disque) :
+# 5 fichiers de 10 Mo par service. Consultation : docker compose logs api
+x-journaux: &journaux
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
     image: postgres:16.4-alpine
@@ -22,6 +30,7 @@ services:
       timeout: 5s
       retries: 5
     mem_limit: 256m
+    logging: *journaux
 
   api:
     image: ${IMAGE_API:-ghcr.io/ouidaah/mon-airbnb-api:latest}
@@ -45,6 +54,7 @@ services:
     volumes:
       - ./data/documents:/app/documents  # justificatifs, jamais servis directement par le web
     mem_limit: 384m
+    logging: *journaux
 
   web:
     image: ${IMAGE_WEB:-ghcr.io/ouidaah/mon-airbnb-web:latest}
@@ -55,3 +65,4 @@ services:
     ports:
       - "127.0.0.1:${PORT:?PORT manquant dans .env}:80"
     mem_limit: 64m
+    logging: *journaux

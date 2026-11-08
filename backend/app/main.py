@@ -24,9 +24,11 @@ from app.api import (
     suivi,
     tableau,
 )
+from app.core import journaux
 from app.core.config import get_settings
 from app.core.db import get_session
 
+journaux.configurer()
 logger = logging.getLogger("monairbnb")
 
 settings = get_settings()
@@ -38,6 +40,8 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None if settings.is_production else "/api/openapi.json",
 )
+
+journaux.installer(app)
 
 # Seules routes publiques : santé et connexion. Toutes les autres exigent une session (dépendance `contexte`).
 ROUTES_PUBLIQUES = {"/api/health", "/api/auth/login", "/api/docs", "/api/openapi.json", "/api/docs/oauth2-redirect"}

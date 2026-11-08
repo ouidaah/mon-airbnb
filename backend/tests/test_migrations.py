@@ -80,3 +80,9 @@ def test_descente_et_remontee_de_0013_avec_un_lecteur(alembic_cfg):
         assert "totp" not in c.execute(text(contrainte)).scalar()
     with engine.begin() as c:
         c.execute(text(lecteur), {"u": "autre"})
+
+
+def test_modeles_conformes_aux_migrations(alembic_cfg):
+    """Équivalent d'« alembic check » : aucune différence entre les modèles SQLAlchemy et le schéma migré."""
+    command.upgrade(alembic_cfg, "head")
+    command.check(alembic_cfg)
