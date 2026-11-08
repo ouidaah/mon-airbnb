@@ -34,7 +34,7 @@ erDiagram
 ### Sécurité
 | Table | Colonnes principales | Contraintes et index |
 |---|---|---|
-| `app_user` | username, password_hash (Argon2id), totp_secret_chiffré (null), is_active, failed_count, locked_until, last_login_at | `UNIQUE(username)` |
+| `app_user` | username, password_hash (Argon2id), is_active, failed_count, locked_until, last_login_at ; depuis le Sprint 9 : role (`proprietaire` ou `lecteur`), expires_at (obligatoire pour un lecteur), organisation. *La colonne TOTP prévue a été créée (0012) puis supprimée (0013, D31 révisée).* | `UNIQUE(username)` ; préfixe `ancien-lecteur-` réservé |
 | `user_session` | user_id, token_hash (SHA-256 du jeton : le jeton brut n'est jamais stocké), csrf_hash, created_at, last_seen_at, expires_at, revoked_at, ip, user_agent | `UNIQUE(token_hash)`, index `(expires_at)` |
 | `login_attempt` | username, ip, succeeded, at | index `(ip, at)`, `(username, at)` |
 | `audit_log` | at, user_id, ip, action, entity_type, entity_id, before JSONB, after JSONB | **Ajout seul** : trigger refusant `UPDATE` et `DELETE`. Index `(entity_type, entity_id)`, `(at)` |

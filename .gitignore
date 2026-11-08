@@ -26,3 +26,6 @@ backend/data-e2e/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Réglages personnels de Claude Code (autorisations de déploiement)
+.claude/settings.local.json

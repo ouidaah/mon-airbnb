@@ -15,6 +15,7 @@ from app.services.audit import journaliser
 
 DUREE_MAXIMALE_JOURS = 366  # D32 : accès limité à la mission, prolongeable
 COTONOU = timezone(timedelta(hours=1))
+PREFIXE_RESERVE = "ancien-lecteur-"  # marque les lecteurs d'une descente de migration (0012)
 FORMAT_IDENTIFIANT = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
 ALPHABET_MOT_DE_PASSE = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sans caractères ambigus
 
@@ -46,7 +47,7 @@ def generer_mot_de_passe() -> str:
 def creer_lecteur(db: Session, username: str, mot_de_passe: str, dernier: date, organisation: str | None,
                   **journal) -> AppUser:
     username = username.strip().lower()
-    if not FORMAT_IDENTIFIANT.match(username):
+    if not FORMAT_IDENTIFIANT.match(username) or username.startswith(PREFIXE_RESERVE):
         raise CompteRefuse("Identifiant : 3 à 64 caractères, lettres minuscules, chiffres, point, tiret ou souligné.")
     if db.scalar(select(AppUser.id).where(AppUser.username == username)):
         raise CompteRefuse(f"Le compte « {username} » existe déjà.")

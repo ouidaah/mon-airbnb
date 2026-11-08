@@ -104,12 +104,12 @@ mon-airbnb/
 - Rétention : 14 jours ; celles du 1er du mois, 12 mois.
 - `deploy/restore.sh verifier` restaure dans une base temporaire et compare le nombre de lignes de chaque table ;
   `appliquer` sauvegarde l'état courant puis remplace la base et les justificatifs.
-- Migrations : chaque migration se descend et se remonte (testé en CI, y compris 0013 avec un compte lecteur).
+- Migrations : chaque migration se descend et se remonte (testé en CI, y compris 0012 et 0013 avec un compte lecteur : la base reste modifiable et un ancien lecteur ne redevient jamais propriétaire). Une descente coupe les accès du cabinet ; en production, on restaure une sauvegarde plutôt que de descendre ([exploitation.md §3 bis](exploitation.md)).
 
 ## 4.7 Intégration continue et déploiement
 
 - **CI GitHub Actions** (`ci.yml`, à chaque envoi) : `ruff check` (pas de `ruff format` : style compact assumé),
-  pytest sur PostgreSQL 16 (dont la concordance modèles ↔ migrations, équivalent d'`alembic check`), Vitest et
+  pytest sur PostgreSQL 16 (dont la concordance modèles ↔ migrations, équivalent d'`alembic check` ; limite : les index et contraintes d'unicité créés par migration sans être déclarés dans les modèles ne sont pas comparés, donc leur disparition ne serait pas détectée), Vitest et
   compilation, parcours Playwright sur iPhone (WebKit) contre la vraie API, `pip-audit` et `npm audit`, `gitleaks`.
 - Sur `main`, si tout est vert : construction des images et publication dans le registre privé GHCR.
 - **Déploiement** : `bash deploy/deploy.sh` sur le VPS (sauvegarde, téléchargement des images, redémarrage, contrôle

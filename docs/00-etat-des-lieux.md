@@ -42,7 +42,7 @@
 
 - Un dossier par projet sous `/apps/<projet>`, avec `docker-compose.yml`, `.env` en `chmod 600` et `.env.example` versionné.
 - Conteneurs publiés **uniquement sur `127.0.0.1:<port>`**. Le Nginx de l'hôte fait le proxy et gère le HTTPS.
-- Le vhost Nginx est généré par un script `deploy/setup_vps.sh`, puis Certbot y ajoute le HTTPS.
+- Le vhost Nginx est généré par un script `deploy/setup_vps.sh`, puis Certbot y ajoute le HTTPS. *(Convention des autres projets du VPS ; Mon Airbnb fournit directement `deploy/nginx-vhost.conf`, voir [04-architecture.md](04-architecture.md) §4.8.)*
 - Déploiement via GitHub Actions (dépôts dans l'organisation `agridevsolutionsgroup`).
 - Commentaires et documentation en français.
 

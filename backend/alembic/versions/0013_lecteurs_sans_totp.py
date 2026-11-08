@@ -24,11 +24,16 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Colonnes rétablies vides : la version 0012 ne demande le code qu'aux comptes qui ont une clé
     op.add_column("app_user", sa.Column("totp_secret_chiffre", sa.Text))
     op.add_column("app_user", sa.Column("totp_last_step", sa.BigInteger))
-    # Contrainte de 0012 rétablie pour les nouveaux comptes. NOT VALID : les lecteurs créés sans clé depuis 0013
-    # sont conservés (la contrainte validée refuserait de se créer tant qu'ils existent)
+    # Les lecteurs créés sans clé depuis 0013 ne respectent pas la contrainte de 0012. Ils sont conformés avant
+    # qu'elle soit rétablie, et désactivés : une clé factice « ! » ne correspond à aucun code. Une contrainte
+    # NOT VALID ne suffirait pas : PostgreSQL la vérifie à chaque UPDATE, la connexion (last_login_at) échouerait.
+    # Après remontée, l'accès se rouvre par « Réactiver » (Plus → Accès du cabinet).
     op.drop_constraint(op.f("ck_app_user_lecteur_encadre"), "app_user", type_="check")
-    op.execute("ALTER TABLE app_user ADD CONSTRAINT ck_app_user_lecteur_encadre CHECK (role = 'proprietaire' OR "
-               "(expires_at IS NOT NULL AND totp_secret_chiffre IS NOT NULL)) NOT VALID")
+    op.execute("UPDATE user_session SET revoked_at = now() WHERE revoked_at IS NULL "
+               "AND user_id IN (SELECT id FROM app_user WHERE role = 'lecteur')")
+    op.execute("UPDATE app_user SET is_active = false, totp_secret_chiffre = '!' "
+               "WHERE role = 'lecteur' AND totp_secret_chiffre IS NULL")
+    op.create_check_constraint("lecteur_encadre", "app_user",
+                               "role = 'proprietaire' OR (expires_at IS NOT NULL AND totp_secret_chiffre IS NOT NULL)")

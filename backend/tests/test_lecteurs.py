@@ -215,6 +215,7 @@ def test_gestion_des_acces_depuis_l_interface(connecte, db_vide, monkeypatch):
     # Refus motivés : doublon, date au-delà d'un an, identifiant invalide
     for refus in ({**demande, "mot_de_passe": MOT_DE_PASSE},
                   {**demande, "username": "z1", "mot_de_passe": MOT_DE_PASSE},
+                  {**demande, "username": "ancien-lecteur-1-x", "mot_de_passe": MOT_DE_PASSE},  # préfixe réservé
                   {**demande, "username": "loin", "mot_de_passe": MOT_DE_PASSE,
                    "dernier_jour": f"{datetime.now(UTC) + timedelta(days=400):%Y-%m-%d}"}):
         assert connecte.post("/api/comptes/lecteurs", json=refus).status_code == 422
