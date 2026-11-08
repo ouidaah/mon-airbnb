@@ -19,11 +19,12 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import ConciergeStatement
+from app.models import ConciergeStatement, Payout
 from app.services import comptes_rendus
+from app.services.contrat import conditions_applicables
 from app.services.rapports import _texte
 from app.services.regularisation import _loyers, _part, regularisation
 
@@ -48,12 +49,33 @@ def _fr(jour: date) -> str:
     return f"{jour:%d/%m/%Y}"
 
 
+def _amortissement(db: Session, s: ConciergeStatement, regularisees: list[dict]) -> dict | None:
+    """Cumuls jusqu'à ce compte rendu inclus, comme les lignes « Chiffre d'affaires / Bénéfice / Retour sur
+    investissement » de la conciergerie : déclarés, puis recalculés avec la commission corrigée."""
+    conditions = conditions_applicables(db, s.period_start)
+    valeur = conditions.investment_value if conditions else None
+    if valeur is None:
+        return None
+    ca = parts = Decimal(0)
+    for c in comptes_rendus.tous(db):
+        if c.number > s.number:
+            break
+        ca += c.chiffre_affaires
+        parts += c.declare.owner_amount if c.declare.owner_amount is not None else c.part_proprietaire_theorique
+    ecarts = sum((_d(x["ecart"]) for x in regularisees if x["numero"] <= s.number), Decimal(0))
+    recu = Decimal(db.scalar(select(func.coalesce(func.sum(Payout.amount), 0)).where(Payout.payer == "conciergerie")))
+    return {"valeur": valeur, "ca_declare": s.declared_cumulative_revenue, "ca": ca,
+            "parts_declarees": s.declared_cumulative_profit, "parts_corrigees": parts + ecarts,
+            "reste_declare": s.declared_remaining, "reste_corrige": valeur - parts - ecarts, "recu": recu}
+
+
 def point(db: Session, statement_id: int) -> dict:
     """Données d'un compte rendu : déclaré, correction (loyer de la période, détail par quittance), écarts."""
     s = db.get(ConciergeStatement, statement_id)
     if s is None:
         raise PointIntrouvable("Compte rendu introuvable.")
-    ligne = next((x for x in regularisation(db)["lignes"] if x["statement_id"] == statement_id), None)
+    regularisees = regularisation(db)["lignes"]
+    ligne = next((x for x in regularisees if x["statement_id"] == statement_id), None)
     if ligne is None:
         raise PointIntrouvable("Le contrat en vigueur pour cette période ne prévoit pas de déduire le loyer.")
     controle = comptes_rendus.detail(db, s, avec_lignes=False)
@@ -80,7 +102,16 @@ def point(db: Session, statement_id: int) -> dict:
         "commission_corrigee": recalculee, "ecart": prise - recalculee,
         "part_corrigee": part_declaree + prise - recalculee,
         "ecarts_calcul": [e.libelle for e in controle.ecarts],
+        "amortissement": _amortissement(db, s, regularisees),
     }
+
+
+def _pourcentage(partie: Decimal, total: Decimal) -> str:
+    return f"{partie * 100 / total:.1f} %".replace(".", ",") if total else "-"
+
+
+def _ecart(apres: Decimal | None, avant: Decimal | None) -> str:
+    return "-" if apres is None or avant is None or apres == avant else _fcfa(apres - avant, True)
 
 
 def _fcfa(valeur: Decimal | None, signe: bool = False) -> str:
@@ -109,7 +140,8 @@ def _elements(p: dict, styles) -> list:
     taux = f"{p['taux'] * 100:.0f} %"
     grille = TableStyle([("FONTSIZE", (0, 0), (-1, -1), 9), ("GRID", (0, 0), (-1, -1), 0.3, colors.lightgrey),
                          ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eef2f0")),
-                         ("VALIGN", (0, 0), (-1, -1), "TOP"), ("ALIGN", (1, 0), (-1, -1), "RIGHT")])
+                         ("VALIGN", (0, 0), (-1, -1), "TOP"), ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
+                         ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)])
     elements = [texte(f"Compte rendu n°{p['numero']} : proposition de correction", "Title"),
                 texte(f"Période du {_fr(p['debut'])} au {_fr(p['fin'])} ({p['jours']} jours). Appartement de Zogbo."),
                 texte("1. Ce que vous avez déclaré", "Heading2")]
@@ -142,15 +174,39 @@ def _elements(p: dict, styles) -> list:
     ]
     elements += [Table(comparaison, colWidths=[76 * mm, 32 * mm, 32 * mm, 30 * mm], style=TableStyle([
         *grille.getCommands(), ("BACKGROUND", (0, 6), (-1, 6), colors.HexColor("#fff7e0"))])), Spacer(1, 2 * mm),
-        texte(f"Commission à régulariser pour cette période : <b>{_fcfa(p['ecart'])}</b>."), Spacer(1, 2 * mm)]
+        texte(f"Commission à régulariser pour cette période : <b>{_fcfa(p['ecart'])}</b>."), texte(RAPPEL, "Note")]
 
+    a = p["amortissement"]
+    if a:
+        cumuls = [
+            ["", "Déclaré", "Corrigé", "Écart"],
+            [para("Chiffre d'affaires cumulé"), _fcfa(a["ca_declare"]), _fcfa(a["ca"]),
+             _ecart(a["ca"], a["ca_declare"])],
+            [para("Parts du propriétaire cumulées (« Bénéfice »)"), _fcfa(a["parts_declarees"]),
+             _fcfa(a["parts_corrigees"]), _ecart(a["parts_corrigees"], a["parts_declarees"])],
+            [para(f"<b>Reste à amortir</b> sur {_fcfa(a['valeur'])}"), _fcfa(a["reste_declare"]),
+             _fcfa(a["reste_corrige"]), _ecart(a["reste_corrige"], a["reste_declare"])],
+            [para("Part de l'investissement amortie"),
+             _pourcentage(a["valeur"] - a["reste_declare"], a["valeur"]) if a["reste_declare"] is not None else "-",
+             _pourcentage(a["valeur"] - a["reste_corrige"], a["valeur"]), ""],
+        ]
+        elements += [Spacer(1, 1 * mm), KeepTogether([
+            texte(f"3. Amortissement de l'investissement, à la fin du compte rendu n°{p['numero']}", "Heading2"),
+            Table(cumuls, colWidths=[76 * mm, 32 * mm, 32 * mm, 30 * mm], style=TableStyle([
+                *grille.getCommands(), ("BACKGROUND", (0, 3), (-1, 3), colors.HexColor("#fff7e0"))])),
+            Spacer(1, 2 * mm),
+            texte(f"Colonne « Corrigé » : cumuls recalculés à partir des comptes rendus n°1 à n°{p['numero']}, "
+                  "commissions corrigées incluses ; l'écart comprend donc aussi les éventuelles erreurs de report "
+                  "des cumuls. Ces cumuls reposent sur les parts annoncées dans les comptes rendus. "
+                  f"Sommes effectivement versées au propriétaire à ce jour : <b>{_fcfa(a['recu'])}</b>, soit "
+                  f"{_pourcentage(a['recu'], a['valeur'])} de l'investissement réellement récupéré.", "Note")])]
     detail = [["Quittance (payée par le propriétaire)", "Période couverte", "Montant", "Part de la période"]]
     detail += [[para(q["libelle"]), f"{_fr(q['debut'])} - {_fr(q['fin'])}", _fcfa(q["montant"]), _fcfa(q["part"])]
                for q in p["quittances"]]
     detail += [[para("<b>Total pour la période</b>"), "", "", _fcfa(p["loyer"])]]
-    elements += [KeepTogether([texte("<b>Détail du loyer de la période</b>"),
-                               Table(detail, colWidths=[62 * mm, 44 * mm, 32 * mm, 32 * mm], style=grille)]),
-                 Spacer(1, 2 * mm), texte(RAPPEL, "Note")]
+    elements += [Spacer(1, 2 * mm), KeepTogether([texte("Annexe : détail du loyer de la période", "Heading2"),
+                                                  Table(detail, colWidths=[62 * mm, 44 * mm, 32 * mm, 32 * mm],
+                                                        style=grille)])]
     if p["ecarts_calcul"]:
         elements.append(texte("Par ailleurs, le recalcul des totaux de votre compte rendu diffère sur : "
                               + ", ".join(p["ecarts_calcul"]) + ".", "Note"))
@@ -168,6 +224,16 @@ def pdf_point(db: Session, statement_id: int) -> tuple[bytes, int]:
     tampon, doc = _document(f"Compte rendu n°{p['numero']} - proposition de correction")
     doc.build(_elements(p, _styles()))
     return tampon.getvalue(), p["numero"]
+
+
+def _recap_amortissement(dernier: dict, para) -> list:
+    a = dernier["amortissement"]
+    if not a:
+        return []
+    return [Spacer(1, 2 * mm), para(
+        f"Amortissement de l'investissement ({_fcfa(a['valeur'])}) à la fin du compte rendu n°{dernier['numero']} : "
+        f"reste à amortir déclaré <b>{_fcfa(a['reste_declare'])}</b>, corrigé <b>{_fcfa(a['reste_corrige'])}</b>. "
+        f"Sommes effectivement versées au propriétaire à ce jour : <b>{_fcfa(a['recu'])}</b>.")]
 
 
 def pdf_tous(db: Session) -> bytes:
@@ -195,6 +261,7 @@ def pdf_tous(db: Session) -> bytes:
                 Spacer(1, 4 * mm),
                 para(f"Parts déclarées revenant au propriétaire : <b>{_fcfa(parts)}</b>. Après régularisation de la "
                      f"commission : <b>{_fcfa(parts + total)}</b>, avant déduction des versements déjà effectués."),
+                *_recap_amortissement(points[-1], para),
                 Spacer(1, 2 * mm), para(RAPPEL, "Note"),
                 para("Le détail de chaque compte rendu suit, une page par compte rendu.", "Note")]
     for p in points:

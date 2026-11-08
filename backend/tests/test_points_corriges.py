@@ -83,6 +83,16 @@ def test_nouvelles_versions_puis_correction_des_onze_comptes_rendus(connecte, db
     assert [ligne["numero"] for ligne in regularisation["lignes"]] == list(range(1, 12))
     assert connecte.get(f"/api/comptes-rendus/{onze['id']}/correction.pdf").status_code == 200
 
+    # Amortissement à la fin du n°11 : cumuls déclarés, puis recalculés avec les commissions corrigées
+    with Session(db_vide) as db:
+        p = points_corriges.point(db, onze["id"])
+    a = p["amortissement"]
+    ecarts = sum(D(ligne["ecart"]) for ligne in regularisation["lignes"])
+    assert (a["ca_declare"], a["ca"]) == (D(5240234), D(5159984))  # le séjour de F. compté deux fois dans le cumul
+    assert a["parts_declarees"] == D(3563381) and a["valeur"] == D(10607130) and a["recu"] == 0
+    assert a["parts_corrigees"] == D(3563382) + ecarts  # parts recalculées (arrondi du n°1) + commissions corrigées
+    assert a["reste_corrige"] == a["valeur"] - a["parts_corrigees"]
+
 
 def test_nouvelle_version_refusee_si_les_totaux_changent(db_vide):
     _preparer(db_vide)
