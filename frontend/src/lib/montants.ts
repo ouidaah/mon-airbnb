@@ -66,3 +66,11 @@ export function equivalentEuros(valeur: string | null | undefined): string | nul
   const texte = euros.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ESPACE_FINE);
   return `≈ ${negatif && euros !== 0n ? "−" : ""}${texte} €`;
 }
+
+/** Mise en forme pendant la saisie : "20000" → "20 000", "12500,5" → "12 500,5". Garde ce qui est illisible tel quel. */
+export function formaterSaisie(saisie: string): string {
+  const texte = saisie.replace(/[\s  ]/g, "").replace(".", ",");
+  const m = /^(\d*)(,\d{0,2})?$/.exec(texte);
+  if (!m) return saisie;
+  return m[1].replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (m[2] ?? "");
+}

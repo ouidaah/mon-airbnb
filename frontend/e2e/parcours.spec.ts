@@ -40,12 +40,15 @@ test("saisie d'une dépense puis ajout de sa facture", async ({ page }) => {
   await page.getByRole("link", { name: /Dépenses/ }).click();
   await page.getByRole("button", { name: "+ Nouvelle" }).click();
   const formulaire = page.locator("form").filter({ has: page.getByRole("button", { name: "Enregistrer la dépense" }) });
+  // Saisie rapide : montant, libellé, catégorie, date ; les autres champs restent repliés
+  await formulaire.getByLabel("Montant", { exact: true }).fill("4500");
+  await expect(formulaire.getByLabel("Montant", { exact: true })).toHaveValue("4 500");
   await formulaire.getByLabel("Libellé").fill("Ampoules salon (essai e2e)");
-  await formulaire.getByLabel("Catégorie").selectOption({ label: "Maintenance et réparations" });
-  await formulaire.getByLabel("Montant total").fill("4500");
-  await formulaire.getByLabel("Date de la dépense").fill("2026-10-20");
-  await formulaire.getByLabel("Statut").selectOption("a_verifier");
+  await formulaire.getByLabel("Autre catégorie").selectOption({ label: "Maintenance et réparations" });
+  await formulaire.getByLabel("Date", { exact: true }).fill("2026-10-20");
+  await tientDansLaLargeur(page);
   await formulaire.getByRole("button", { name: "Enregistrer la dépense" }).click();
+  await expect(page.getByText("Dépense enregistrée")).toBeVisible();
   const ligne = page.getByRole("link", { name: /Ampoules salon \(essai e2e\)/ });
   await expect(ligne).toBeVisible();
   await tientDansLaLargeur(page);

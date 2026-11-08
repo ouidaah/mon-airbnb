@@ -69,7 +69,7 @@ export default function Depense() {
 
           {edition ? (
             <section className="carte">
-              <FormulaireDepense depense={d} onEnregistre={() => { setEdition(false); actualiser(); notifier("Dépense modifiée"); }} />
+              <FormulaireDepense depense={d} onEnregistre={() => { setEdition(false); actualiser(); }} />
               <button className="secondaire" onClick={() => setEdition(false)}>Abandonner</button>
             </section>
           ) : (
