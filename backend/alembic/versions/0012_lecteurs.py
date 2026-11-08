@@ -30,11 +30,12 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     # Le journal (en ajout seul) référence les comptes : les lecteurs ne sont pas supprimés mais rendus inutilisables,
-    # sinon, sans la colonne « role », ils deviendraient des comptes aux pleins droits
+    # sinon, sans la colonne « role », ils deviendraient des comptes aux pleins droits.
+    # Contrainte retirée d'abord : après une descente de 0013 elle est NOT VALID, mais toujours vérifiée à l'UPDATE
+    op.drop_constraint(op.f("ck_app_user_lecteur_encadre"), "app_user", type_="check")
     op.execute("UPDATE user_session SET revoked_at = now() WHERE revoked_at IS NULL "
                "AND user_id IN (SELECT id FROM app_user WHERE role = 'lecteur')")
     op.execute("UPDATE app_user SET is_active = false, password_hash = '!' WHERE role = 'lecteur'")
-    op.drop_constraint(op.f("ck_app_user_lecteur_encadre"), "app_user", type_="check")
     op.drop_constraint(op.f("ck_app_user_role"), "app_user", type_="check")
     for colonne in ("organisation", "totp_last_step", "totp_secret_chiffre", "expires_at", "role"):
         op.drop_column("app_user", colonne)
