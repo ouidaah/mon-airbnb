@@ -104,14 +104,17 @@ def test_synchronisation_sans_lien_refusee_et_appel_reseau_hors_transaction(conn
     assert connecte.post("/api/calendrier/synchroniser").status_code == 409
 
     # Pendant le téléchargement, aucune connexion de l'application n'a de transaction ouverte
+    ouvertes = []
+
     def lent(url):
         with db_vide.connect() as c:
-            ouvertes = c.execute(text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
-                                      "AND state LIKE 'idle in transaction%'")).scalar()
-        assert ouvertes == 0
+            ouvertes.extend(c.execute(text(
+                "SELECT application_name, state, left(query, 120) FROM pg_stat_activity "
+                "WHERE datname = current_database() AND state LIKE 'idle in transaction%'")).all())
         return ICS
 
     monkeypatch.setattr(calendrier, "telecharger", lent)
     connecte.put("/api/calendrier/lien", json={"url": LIEN})
     assert _derniere(connecte)["status"] == "ok"
     assert _synchroniser(connecte)["status"] == "ok"
+    assert ouvertes == []
