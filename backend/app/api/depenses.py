@@ -4,9 +4,9 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy import exists, select
+from sqlalchemy import case, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Contexte, contexte
@@ -67,8 +67,11 @@ def _depense(ctx: Contexte, depense_id: int) -> Expense:
 @router.get("/depenses", response_model=DepensesOut)
 def lister(du: date | None = None, au: date | None = None, categorie_id: int | None = None,
            statut: str | None = None, sans_justificatif: bool = False, compte_rendu_id: int | None = None,
+           limite: int = Query(100, ge=1, le=500), decalage: int = Query(0, ge=0),
            ctx: Contexte = Depends(contexte)):
-    requete = select(Expense).order_by(Expense.expense_date.desc(), Expense.id.desc())
+    """Une page de dépenses (les plus récentes d'abord). Le nombre et les totaux portent sur toutes les dépenses
+    filtrées et sont calculés par la base, sans les charger."""
+    requete = select(Expense)
     if du:
         requete = requete.where(Expense.expense_date >= du)
     if au:
@@ -83,13 +86,15 @@ def lister(du: date | None = None, au: date | None = None, categorie_id: int | N
         # La commission générée est justifiée par le compte rendu lui-même
         requete = requete.where(~exists().where(ExpenseDocument.expense_id == Expense.id),
                                 ~exists().where(ConciergeStatement.commission_expense_id == Expense.id))
-    depenses = ctx.db.scalars(requete).all()
-    totaux: dict[str, Decimal] = {}
-    for d in depenses:
-        if d.status != "annule":
-            totaux[d.currency] = totaux.get(d.currency, Decimal(0)) + (-d.amount_total if d.is_credit_note
-                                                                       else d.amount_total)
-    return DepensesOut(depenses=depenses, total_par_devise=totaux, nombre=len(depenses))
+    filtrees = requete.subquery()
+    nombre = ctx.db.scalar(select(func.count()).select_from(filtrees))
+    signe = case((filtrees.c.is_credit_note, -filtrees.c.amount_total), else_=filtrees.c.amount_total)
+    totaux: dict[str, Decimal] = dict(ctx.db.execute(
+        select(filtrees.c.currency, func.sum(signe)).where(filtrees.c.status != "annule")
+        .group_by(filtrees.c.currency)).tuples().all())
+    page = ctx.db.scalars(requete.order_by(Expense.expense_date.desc(), Expense.id.desc())
+                          .limit(limite).offset(decalage)).all()
+    return DepensesOut(depenses=page, total_par_devise=totaux, nombre=nombre)
 
 
 @router.post("/depenses", response_model=DepenseOut, status_code=201)

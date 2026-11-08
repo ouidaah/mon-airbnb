@@ -132,15 +132,22 @@ function CalendrierAirbnb() {
   const { donnees: etat, recharger } = useApi<EtatCalendrier>("/api/calendrier/synchronisation");
   const [lien, setLien] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
 
-  const agir = async (action: () => Promise<unknown>) => {
+  // La synchronisation se fait en arrière-plan (jusqu'à 20 s si Airbnb est lent) : le résultat est relu ensuite
+  const agir = async (action: () => Promise<unknown>, synchronise = false) => {
     setErreur(null);
+    setInfo(null);
     setEnvoi(true);
     try {
       await action();
       setLien("");
       recharger();
+      if (synchronise) {
+        setInfo("Synchronisation lancée : le résultat s'affiche dans quelques secondes.");
+        [3000, 10000, 25000].forEach((delai) => setTimeout(recharger, delai));
+      }
     } catch (err) {
       setErreur((err as Error).message);
     } finally {
@@ -166,20 +173,21 @@ function CalendrierAirbnb() {
           </dd>
         </dl>
       )}
-      <form className="ligne-charge" onSubmit={(e) => { e.preventDefault(); agir(() => api("/api/calendrier/lien", { methode: "PUT", corps: { url: lien } })); }}>
+      <form className="ligne-charge" onSubmit={(e) => { e.preventDefault(); agir(() => api("/api/calendrier/lien", { methode: "PUT", corps: { url: lien } }), true); }}>
         <input type="url" aria-label="Lien d'export du calendrier Airbnb" placeholder="https://www.airbnb.fr/calendar/ical/…"
           value={lien} onChange={(e) => setLien(e.target.value)} autoComplete="off" spellCheck={false} required />
         <button type="submit" disabled={envoi}>{etat?.configure ? "Remplacer" : "Enregistrer"}</button>
       </form>
       {etat?.configure && (
         <p>
-          <button disabled={envoi} onClick={() => agir(() => api("/api/calendrier/synchroniser", { methode: "POST" }))}>
-            {envoi ? "Synchronisation…" : "Synchroniser maintenant"}
+          <button disabled={envoi} onClick={() => agir(() => api("/api/calendrier/synchroniser", { methode: "POST" }), true)}>
+            {envoi ? "Envoi…" : "Synchroniser maintenant"}
           </button>{" "}
           <button className="secondaire" disabled={envoi} onClick={() => agir(() => api("/api/calendrier/lien", { methode: "DELETE" }))}>Retirer le lien</button>
         </p>
       )}
       <p className="discret">Synchronisation automatique chaque matin à 6 h.</p>
+      {info && <p className="ok" role="status">{info}</p>}
       <Erreur message={erreur} />
     </section>
   );

@@ -6,6 +6,7 @@
     docker compose exec api python -m app.cli prolonger-lecteur --username cabinet-x --expire 2027-04-30
     docker compose exec api python -m app.cli revoquer-lecteur --username cabinet-x
     docker compose exec api python -m app.cli lister-comptes
+    docker compose exec api python -m app.cli verifier-justificatifs [--corbeille]
     docker compose exec api python -m app.cli importer-comptes-rendus /chemin/fichier.json
     docker compose exec api python -m app.cli importer-depenses /chemin/reprise.json /chemin/justificatifs
     docker compose exec api python -m app.cli synchroniser-calendrier      (lancé chaque matin par cron)
@@ -174,6 +175,31 @@ def lister_comptes() -> int:
                 details.append(f"dernière connexion {u.last_login_at.astimezone(comptes.COTONOU):%d/%m/%Y %H:%M}")
             print(f"{u.username} — {', '.join(details)}")
     return 0
+
+
+def verifier_justificatifs(corbeille: bool) -> int:
+    """Fichiers orphelins (aucun justificatif ne les référence) et fichiers manquants (après une restauration)."""
+    import shutil
+
+    from sqlalchemy.orm import Session
+
+    from app.core.config import get_settings
+    from app.services.documents import controler_stockage
+
+    with Session(get_engine()) as db:
+        orphelins, manquants = controler_stockage(db)
+    racine = Path(get_settings().documents_dir)
+    for f in orphelins:
+        print(f"orphelin : {f.relative_to(racine).as_posix()}")
+        if corbeille:  # jamais d'effacement : déplacés dans documents/corbeille, à vider à la main
+            cible = racine / "corbeille" / f.relative_to(racine)
+            cible.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(f, cible)
+    for cle in manquants:
+        print(f"MANQUANT : {cle}")
+    print(f"{len(orphelins)} orphelin(s){' déplacé(s) dans documents/corbeille' if corbeille and orphelins else ''}, "
+          f"{len(manquants)} manquant(s).")
+    return 1 if manquants else 0
 
 
 def importer_comptes_rendus(chemin: str) -> int:
@@ -364,6 +390,8 @@ def main(argv: list[str] | None = None) -> int:
     rev = commandes.add_parser("revoquer-lecteur", help="désactiver un lecteur et fermer ses sessions")
     rev.add_argument("--username", required=True)
     commandes.add_parser("lister-comptes", help="comptes, rôles et dates d'expiration")
+    ver = commandes.add_parser("verifier-justificatifs", help="fichiers orphelins ou manquants du stockage")
+    ver.add_argument("--corbeille", action="store_true", help="déplacer les orphelins dans documents/corbeille")
     imp = commandes.add_parser("importer-comptes-rendus", help="reprendre l'historique des comptes rendus (JSON)")
     imp.add_argument("chemin")
     dep = commandes.add_parser("importer-depenses", help="reprendre un lot de dépenses avec justificatifs (JSON)")
@@ -394,6 +422,8 @@ def main(argv: list[str] | None = None) -> int:
         return revoquer_lecteur(args.username)
     if args.commande == "lister-comptes":
         return lister_comptes()
+    if args.commande == "verifier-justificatifs":
+        return verifier_justificatifs(args.corbeille)
     if args.commande == "detecter-anomalies":
         return detecter_anomalies()
     if args.commande == "rappeler-captures":

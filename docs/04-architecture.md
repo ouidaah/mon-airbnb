@@ -43,6 +43,7 @@ inscrite dans la table `task_run` (page Santé) et un échec est notifié au pro
 | Excel, CSV | openpyxl ; CSV point-virgule, virgule décimale | Ouverture directe dans Excel en français |
 | OCR | **Aucun** (reporté, D19) : la saisie reste manuelle | Factures non transmises par la conciergerie |
 | Messagerie | IMAP en lecture seule (relevé Isocel), SMTP (relance, notifications au propriétaire) | Même compte Gmail, mot de passe d'application |
+| Appels sortants | Synchronisation Airbnb lancée depuis l'écran exécutée après la réponse (tâche de fond FastAPI), téléchargement hors de toute transaction | L'écran n'attend jamais Airbnb (jusqu'à 20 s) |
 | Journaux | JSON une ligne par événement, référence `X-Request-ID` par requête (`app/core/journaux.py`) | Une erreur signalée par l'utilisateur se retrouve par sa référence |
 | Tests | pytest sur un vrai PostgreSQL (CI), Vitest + Testing Library, Playwright (WebKit, format iPhone) | Voir §4.7 |
 
@@ -79,7 +80,7 @@ mon-airbnb/
 | CSRF | SameSite=Strict **et** jeton CSRF en en-tête `X-CSRF-Token` sur toute requête modifiante |
 | Accès d'un cabinet (lecteur) | Contrôle central dans `api/deps.py` : écritures refusées, lectures en **liste blanche** (`LECTURES_PERMISES_LECTEUR`), présence et internet masqués (D29) ; refus journalisés ; expiration obligatoire (D32) |
 | XSS | React échappe le contenu ; CSP stricte et `frame-ancestors 'none'` (Caddy), `X-Content-Type-Options` |
-| Fichier malveillant | Liste blanche par signature binaire, 15 Mo maximum, nom de stockage aléatoire, affichage sous CSP `sandbox` |
+| Fichier malveillant | Liste blanche par signature binaire, 15 Mo maximum, nom de stockage aléatoire, affichage sous CSP `sandbox` ; fichier supprimé si l'enregistrement en base est annulé ; `verifier-justificatifs` signale orphelins et manquants |
 | Injection SQL | ORM et requêtes paramétrées exclusivement |
 | Accès direct aux fichiers | Aucun montage public : tout passe par l'API authentifiée |
 | Fuite de secrets | `.env` en `chmod 600`, absent de Git ; secrets chiffrés en base (lien iCal) ; `gitleaks` sur tout l'historique en CI |

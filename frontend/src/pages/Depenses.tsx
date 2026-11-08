@@ -1,20 +1,35 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import FormulaireDepense from "../components/FormulaireDepense";
 import { Badge, Etat, Montant } from "../components/ui";
 import { formaterDate, STATUTS_DEPENSE } from "../lib/format";
 import type { Categorie, Depense } from "../lib/types";
+import { api } from "../lib/api";
 import { useApi } from "../lib/useApi";
 import { useLectureSeule } from "../lib/session";
 
 type Liste = { depenses: Depense[]; total_par_devise: Record<string, string>; nombre: number };
+const PAGE = 100; // dépenses par page ; le nombre et les totaux portent sur toutes les dépenses filtrées
 
 export default function Depenses() {
   const lecteur = useLectureSeule();
   const [parametres, setParametres] = useSearchParams();
   const [creation, setCreation] = useState(false);
-  const { donnees, erreur, chargement, recharger } = useApi<Liste>(`/api/depenses?${parametres.toString()}`);
+  const { donnees, erreur, chargement, recharger } = useApi<Liste>(`/api/depenses?${parametres.toString()}&limite=${PAGE}`);
+  const [suite, setSuite] = useState<Depense[]>([]);
+  const [chargeSuite, setChargeSuite] = useState(false);
+  useEffect(() => setSuite([]), [donnees]); // nouveau filtre ou rechargement : on repart de la première page
+  const affichees = [...(donnees?.depenses ?? []), ...suite];
+  const afficherPlus = async () => {
+    setChargeSuite(true);
+    try {
+      const page = await api<Liste>(`/api/depenses?${parametres.toString()}&limite=${PAGE}&decalage=${affichees.length}`);
+      setSuite((s) => [...s, ...page.depenses]);
+    } finally {
+      setChargeSuite(false);
+    }
+  };
   const categories = useApi<Categorie[]>("/api/categories");
   const nomCategorie = (id: number) => categories.donnees?.find((c) => c.id === id)?.name ?? "";
 
@@ -61,7 +76,7 @@ export default function Depenses() {
               {Object.entries(donnees.total_par_devise).map(([d, m]) => <strong key={d}><Montant valeur={m} devise={d} /> </strong>)}
             </p>
             <ul className="liste">
-              {donnees.depenses.map((d) => (
+              {affichees.map((d) => (
                 <li key={d.id}>
                   <Link to={`/depenses/${d.id}`} className={`carte lien-carte ${d.status === "annule" ? "annulee" : ""}`}>
                     <div className="ligne-titre">
@@ -76,6 +91,13 @@ export default function Depenses() {
                 </li>
               ))}
             </ul>
+            {affichees.length < donnees.nombre && (
+              <p>
+                <button className="secondaire" onClick={afficherPlus} disabled={chargeSuite}>
+                  {chargeSuite ? "Chargement…" : `Afficher plus (${affichees.length} sur ${donnees.nombre})`}
+                </button>
+              </p>
+            )}
           </>
         )}
       </Etat>

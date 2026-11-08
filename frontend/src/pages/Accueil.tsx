@@ -12,7 +12,7 @@ export default function Accueil() {
   const lecteur = useLectureSeule();
   const solde = useApi<Solde>("/api/conciergerie/solde");
   const comptes = useApi<CompteRendu[]>("/api/comptes-rendus");
-  const sansPiece = useApi<{ nombre: number }>("/api/depenses?sans_justificatif=true");
+  const sansPiece = useApi<{ nombre: number }>("/api/depenses?sans_justificatif=true&limite=1");
   const controle = useApi<{ imports: number; synthese: Record<string, { libelle: string; nombre: number }> }>(
     "/api/rapprochement/airbnb");
   const points = useApi<{ gravite: string }[]>("/api/anomalies");

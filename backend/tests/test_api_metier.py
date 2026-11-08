@@ -177,3 +177,16 @@ def test_justificatifs(connecte, client):
 
     connecte.post("/api/auth/logout")
     assert connecte.get(f"/api/justificatifs/{premier['document']['id']}/fichier").status_code == 401
+
+
+def test_liste_des_depenses_paginee_totaux_sur_l_ensemble(connecte, db_vide):
+    for jour in range(1, 8):
+        assert _nouvelle_depense(connecte, label=f"Achat {jour}", expense_date=f"2026-03-0{jour}",
+                                 amount_total="1000.00").status_code == 201
+    premiere = connecte.get("/api/depenses", params={"limite": 3}).json()
+    assert premiere["nombre"] == 7 and len(premiere["depenses"]) == 3
+    assert premiere["total_par_devise"] == {"XOF": "7000.00"}  # totaux sur les 7, pas sur la page
+    assert [d["label"] for d in premiere["depenses"]] == ["Achat 7", "Achat 6", "Achat 5"]
+    suite = connecte.get("/api/depenses", params={"limite": 3, "decalage": 6}).json()
+    assert [d["label"] for d in suite["depenses"]] == ["Achat 1"]
+    assert connecte.get("/api/depenses", params={"limite": 501}).status_code == 422

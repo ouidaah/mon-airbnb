@@ -28,6 +28,15 @@ def flux(monkeypatch):
     return contenu
 
 
+def _derniere(connecte) -> dict:
+    return connecte.get("/api/calendrier/synchronisation").json()["derniere"]
+
+
+def _synchroniser(connecte) -> dict:
+    assert connecte.post("/api/calendrier/synchroniser").json() == {"synchronisation": "en_cours"}
+    return _derniere(connecte)
+
+
 @pytest.mark.parametrize("lien", ["http://www.airbnb.fr/calendar/ical/1.ics", "https://airbnb.fr.pirate.com/calendar/ical/1.ics",
                                   "https://www.airbnb.fr/rooms/1", "file:///etc/passwd", "https://169.254.169.254/calendar/ical/x"])
 def test_seuls_les_exports_airbnb_en_https_sont_acceptes(connecte, lien):
@@ -49,15 +58,16 @@ def test_lien_secret_jamais_expose(connecte, db_vide, flux):
 
 
 def test_synchronisation_idempotente_et_retraits(connecte, db_vide, flux):
-    premiere = connecte.put("/api/calendrier/lien", json={"url": LIEN}).json()["synchronisation"]
+    assert connecte.put("/api/calendrier/lien", json={"url": LIEN}).json()["synchronisation"] == "en_cours"
+    premiere = _derniere(connecte)
     assert premiere["status"] == "ok" and "3 nouveau(x)" in premiere["message"]
-    assert "0 nouveau(x), 0 modifié(s), 0 retiré(s)" in connecte.post("/api/calendrier/synchroniser").json()["message"]
+    assert premiere["origine"] == "enregistrement"
+    assert "0 nouveau(x), 0 modifié(s), 0 retiré(s)" in _synchroniser(connecte)["message"]
     # La réservation est décalée d'un jour, le 2e blocage disparaît (dates futures : retiré, pas effacé)
     flux["ics"] = ICS.replace("DTEND;VALUE=DATE:20261108", "DTEND;VALUE=DATE:20261109").replace(
         "UID:1418fb94e984-0003@airbnb.com", "UID:remplace@airbnb.com").replace("20261120", "20261220").replace(
         "20261125", "20261222")
-    message = connecte.post("/api/calendrier/synchroniser").json()["message"]
-    assert "1 nouveau(x), 1 modifié(s), 1 retiré(s)" in message
+    assert "1 nouveau(x), 1 modifié(s), 1 retiré(s)" in _synchroniser(connecte)["message"]
     with db_vide.connect() as c:
         assert c.execute(text("SELECT count(*), count(removed_at) FROM airbnb_calendar_event")).one() == (4, 1)
 
@@ -65,10 +75,10 @@ def test_synchronisation_idempotente_et_retraits(connecte, db_vide, flux):
 def test_echec_de_synchronisation_sans_perte(connecte, db_vide, flux):
     connecte.put("/api/calendrier/lien", json={"url": LIEN})
     flux["erreur"] = TimeoutError("délai dépassé")
-    resultat = connecte.post("/api/calendrier/synchroniser").json()
+    resultat = _synchroniser(connecte)
     assert resultat["status"] == "erreur" and "conservées" in resultat["message"]
     flux["erreur"], flux["ics"] = None, "<html>page de connexion</html>"
-    assert connecte.post("/api/calendrier/synchroniser").json()["status"] == "erreur"
+    assert _synchroniser(connecte)["status"] == "erreur"
     with db_vide.connect() as c:
         assert c.execute(text("SELECT count(*) FROM airbnb_calendar_event WHERE removed_at IS NULL")).scalar() == 3
 
@@ -88,3 +98,20 @@ def test_blocages_et_vue_mensuelle(connecte, flux):
     assert jours["10"]["sejour"]["source"] == "agence" and jours["10"]["ecarts"] == []
     assert jours["21"]["blocage"]["reason"] == "usage_proprietaire" and jours["21"]["ecarts"] == []
     assert [e["type"] for e in vue["ecarts_du_mois"]] == ["airbnb_non_declare"]
+
+
+def test_synchronisation_sans_lien_refusee_et_appel_reseau_hors_transaction(connecte, db_vide, monkeypatch):
+    assert connecte.post("/api/calendrier/synchroniser").status_code == 409
+
+    # Pendant le téléchargement, aucune connexion de l'application n'a de transaction ouverte
+    def lent(url):
+        with db_vide.connect() as c:
+            ouvertes = c.execute(text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                                      "AND state LIKE 'idle in transaction%'")).scalar()
+        assert ouvertes == 0
+        return ICS
+
+    monkeypatch.setattr(calendrier, "telecharger", lent)
+    connecte.put("/api/calendrier/lien", json={"url": LIEN})
+    assert _derniere(connecte)["status"] == "ok"
+    assert _synchroniser(connecte)["status"] == "ok"

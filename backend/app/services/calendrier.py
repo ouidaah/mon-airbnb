@@ -5,6 +5,7 @@ Pas de scraping ni de connexion au compte Airbnb : seul l'export iCal officiel e
 
 import base64
 import hashlib
+import logging
 import re
 import urllib.request
 from collections.abc import Callable
@@ -23,6 +24,7 @@ from app.services.comptes_rendus import logement
 
 HOTE_AIRBNB = re.compile(r"(^|\.)airbnb\.[a-z]{2,3}(\.[a-z]{2})?$")
 TAILLE_MAX = 2 * 1024 * 1024
+logger = logging.getLogger("monairbnb")
 
 
 class LienInvalide(ValueError):
@@ -75,6 +77,38 @@ def telecharger(url: str) -> str:
     if len(contenu) > TAILLE_MAX:
         raise FluxInvalide("Calendrier trop volumineux.")
     return contenu.decode("utf-8", errors="replace")
+
+
+def synchroniser_en_arriere_plan(origine: str) -> None:
+    """Lancée par les routes après leur réponse : l'écran n'attend pas Airbnb (jusqu'à 20 s).
+
+    Le téléchargement se fait hors de toute transaction : la première session ne sert qu'à lire le lien chiffré et
+    se ferme avant l'appel réseau ; la seconde, courte, applique le résultat. Exécutée dans le pool de threads du
+    worker, elle ne bloque pas le traitement des autres requêtes. Le résultat est inscrit dans calendar_sync.
+    """
+    from app.core.db import get_engine
+
+    with Session(get_engine()) as db:
+        lien_chiffre = logement(db).ical_url_chiffre
+    if not lien_chiffre:
+        return
+    contenu, erreur = None, None
+    try:
+        contenu = telecharger(valider_lien(dechiffrer(lien_chiffre)))
+    except Exception as e:  # noqa: BLE001 - transmise à synchroniser(), qui l'inscrit dans l'historique
+        erreur = e
+
+    def deja_telecharge(_url: str) -> str:
+        if erreur is not None:
+            raise erreur
+        return contenu
+
+    try:
+        with Session(get_engine()) as db:
+            synchroniser(db, origine, lecteur=deja_telecharge)
+            db.commit()
+    except Exception:  # noqa: BLE001 - après la réponse : personne pour recevoir l'erreur, elle est journalisée
+        logger.exception("Synchronisation du calendrier en arrière-plan impossible")
 
 
 def synchroniser(db: Session, origine: str = "manuel", lecteur: Callable[[str], str] | None = None) -> CalendarSync:

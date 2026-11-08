@@ -4,7 +4,7 @@ import re
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -100,7 +100,7 @@ def etat_synchronisation(ctx: Contexte = Depends(contexte)):
 
 
 @router.put("/calendrier/lien")
-def enregistrer_lien(donnees: LienIn, ctx: Contexte = Depends(contexte)):
+def enregistrer_lien(donnees: LienIn, taches: BackgroundTasks, ctx: Contexte = Depends(contexte)):
     try:
         url = calendrier.valider_lien(donnees.url)
     except calendrier.LienInvalide as erreur:
@@ -109,9 +109,10 @@ def enregistrer_lien(donnees: LienIn, ctx: Contexte = Depends(contexte)):
     bien.ical_url_chiffre = calendrier.chiffrer(url)
     journaliser(ctx.db, "lien_calendrier_enregistre", **ctx.journal(), entite=bien,
                 apres={"lien": calendrier.masquer(url)})  # jamais le lien complet dans le journal
-    synchro = calendrier.synchroniser(ctx.db, origine="enregistrement")
     ctx.db.commit()
-    return {"lien_masque": calendrier.masquer(url), "synchronisation": _synchro(synchro)}
+    # Première synchronisation après la réponse : résultat visible dans GET /calendrier/synchronisation
+    taches.add_task(calendrier.synchroniser_en_arriere_plan, "enregistrement")
+    return {"lien_masque": calendrier.masquer(url), "synchronisation": "en_cours"}
 
 
 @router.delete("/calendrier/lien", status_code=204)
@@ -122,11 +123,9 @@ def retirer_lien(ctx: Contexte = Depends(contexte)):
     ctx.db.commit()
 
 
-@router.post("/calendrier/synchroniser")
-def lancer_synchronisation(ctx: Contexte = Depends(contexte)):
-    try:
-        synchro = calendrier.synchroniser(ctx.db)
-    except calendrier.LienInvalide as erreur:
-        raise HTTPException(409, str(erreur)) from None
-    ctx.db.commit()
-    return _synchro(synchro)
+@router.post("/calendrier/synchroniser", status_code=202)
+def lancer_synchronisation(taches: BackgroundTasks, ctx: Contexte = Depends(contexte)):
+    if not logement(ctx.db).ical_url_chiffre:
+        raise HTTPException(409, "Aucun lien de calendrier Airbnb enregistré.")
+    taches.add_task(calendrier.synchroniser_en_arriere_plan, "manuel")
+    return {"synchronisation": "en_cours"}
