@@ -36,24 +36,26 @@ def test_commission_recalculee_loyer_deduit(connecte, db_vide):
     _preparer(db_vide)
     r = connecte.get("/api/conciergerie/regularisation").json()
     t = r["totaux"]
-    assert (D(t["commission_prise"]), D(t["commission_recalculee"]), D(t["ecart"])) == (D(805287), D(215337), D(589950))
-    assert D(t["ecart_avec_report"]) == D(675732)  # variante affichée, non retenue (report non prévu au contrat)
+    assert (D(t["commission_prise"]), D(t["commission_recalculee"]), D(t["ecart"])) == (D(805287), D(209405), D(595882))
+    assert D(t["ecart_avec_report"]) == D(683999)  # variante affichée, non retenue (report non prévu au contrat)
     deficitaires = [ligne["numero"] for ligne in r["lignes"] if D(ligne["apres_loyer"]) < 0]
     assert deficitaires == [2, 5, 6, 8]
     assert all(D(ligne["commission_recalculee"]) == 0 for ligne in r["lignes"] if ligne["numero"] in deficitaires)
-    assert D(r["loyer_hors_periodes"]) == D(671332)
+    loyers = {ligne["numero"]: D(ligne["loyer"]) for ligne in r["lignes"]}
+    assert (loyers[1], loyers[4]) == (D(337500), D(292500))  # 30 jours = un mois (337 500), 26 jours = 26/30 de mois
+    assert D(r["loyer_hors_periodes"]) == D(630000)
 
 
 def test_solde_regularise_et_point_a_verifier(connecte, db_vide):
     _preparer(db_vide)
     solde = connecte.get("/api/conciergerie/solde").json()
     assert (D(solde["solde_du_declare"]), D(solde["regularisation_commission"]), D(solde["solde_du_regularise"])) == (
-        D(3221158), D(589950), D(3811108))
+        D(3221158), D(595882), D(3817040))
     with Session(db_vide) as db:
         detecter(db)
         db.commit()
     point = next(a for a in connecte.get("/api/anomalies").json() if a["regle"] == "commission_loyer")
-    assert point["gravite"] == "important" and D(point["montant"]) == D(589950)
+    assert point["gravite"] == "important" and D(point["montant"]) == D(595882)
     assert "fraude" not in point["message"].lower()
     brouillon = connecte.post("/api/anomalies/brouillon", json={"ids": [point["id"]]}).json()
     assert "Commission : déduction du loyer" in brouillon["corps"]

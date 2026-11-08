@@ -1,9 +1,11 @@
 """Régularisation de la commission : bénéfice des comptes rendus diminué du loyer et des charges locatives.
 
-Pour chaque compte rendu, la part de loyer et de charges locatives qui correspond aux jours de sa période (prorata
-journalier de chaque quittance) est déduite du bénéfice déclaré ; la commission est recalculée au taux du contrat,
-arrondie à l'unité inférieure comme le fait la conciergerie, et nulle si le bénéfice devient négatif. Le report des
-déficits n'étant pas prévu au contrat, il n'est pas appliqué : la variante avec report est seulement affichée.
+Pour chaque compte rendu, le loyer et les charges locatives des jours de sa période sont déduits du bénéfice déclaré :
+le loyer se compte au mois (montant de la quittance divisé par le nombre de mois qu'elle couvre), un mois comptant
+30 jours, comme le propriétaire le paie et l'explique à la conciergerie ; la commission est recalculée au taux du
+contrat, arrondie à l'unité inférieure comme le fait la conciergerie, et nulle si le bénéfice devient négatif. Le
+report des déficits n'étant pas prévu au contrat, il n'est pas appliqué : la variante avec report est seulement
+affichée.
 """
 
 from datetime import date, timedelta
@@ -25,12 +27,25 @@ def _loyers(db: Session) -> list[Expense]:
                                                  Expense.category_id.in_(categories))))
 
 
+def _couverture(e: Expense) -> tuple[date, date]:
+    return e.service_period_start or e.expense_date, e.service_period_end or e.expense_date
+
+
+def mensuel(e: Expense) -> Decimal:
+    """Montant mensuel d'une quittance : un trimestre payé d'avance se divise par 3."""
+    d0, d1 = _couverture(e)
+    return e.amount_total / ((d1.year - d0.year) * 12 + d1.month - d0.month + 1)
+
+
+def jours_couverts(e: Expense, debut: date, fin: date) -> int:
+    """Jours de [debut, fin[ couverts par la quittance."""
+    d0, d1 = _couverture(e)
+    return max((min(fin - timedelta(days=1), d1) - max(debut, d0)).days + 1, 0)
+
+
 def _part(e: Expense, debut: date, fin: date) -> Decimal:
-    """Part d'une quittance tombant dans [debut, fin[ (prorata des jours de sa période couverte)."""
-    d0, d1 = e.service_period_start or e.expense_date, e.service_period_end or e.expense_date
-    jours = (d1 - d0).days + 1
-    a, b = max(debut, d0), min(fin - timedelta(days=1), d1)
-    return e.amount_total * ((b - a).days + 1) / jours if b >= a else Decimal(0)
+    """Part d'une quittance tombant dans [debut, fin[ : montant mensuel ÷ 30 par jour couvert."""
+    return mensuel(e) * jours_couverts(e, debut, fin) / 30
 
 
 def regularisation(db: Session) -> dict:
@@ -75,7 +90,7 @@ def regularisation(db: Session) -> dict:
         "totaux": en_texte({**totaux,
                             "ecart_avec_report": totaux["commission_prise"] - totaux["commission_avec_report"]}),
         "loyer_hors_periodes": str(hors.quantize(Decimal(1), ROUND_HALF_UP)),
-        "methode": "Loyer et charges locatives déduits du bénéfice de chaque compte rendu au prorata des jours de sa "
-                   "période ; commission au taux du contrat, nulle si le bénéfice devient négatif ; sans report des "
-                   "déficits (non prévu au contrat).",
+        "methode": "Loyer et charges locatives déduits du bénéfice de chaque compte rendu : montant mensuel des "
+                   "quittances, un mois comptant 30 jours ; commission au taux du contrat, nulle si le bénéfice "
+                   "devient négatif ; sans report des déficits (non prévu au contrat).",
     }

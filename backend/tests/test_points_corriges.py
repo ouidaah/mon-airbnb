@@ -30,8 +30,8 @@ def test_chiffres_identiques_a_la_regularisation(connecte, db_vide):
         # Le loyer, payé par le propriétaire, n'est pas retenu sur sa part : seule la commission change
         assert p["part_corrigee"] == p["part"] + p["ecart"]
         assert sum(q["part"] for q in p["quittances"]) - p["loyer"] in (D(-2), D(-1), D(0), D(1), D(2))  # arrondis
-    assert sum(p["ecart"] for p in points) == D(589950)
-    assert sum(p["part_corrigee"] for p in points) == D(3811108)  # solde après régularisation, avant versements
+    assert sum(p["ecart"] for p in points) == D(595882)
+    assert sum(p["part_corrigee"] for p in points) == D(3817040)  # solde après régularisation, avant versements
     assert {p["numero"] for p in points if p["commission_corrigee"] == 0} == {2, 5, 6, 8}  # périodes déficitaires
 
 

@@ -1,9 +1,10 @@
 """PDF « déclaré / corrigé » à adresser à la conciergerie, un par compte rendu (« point »), et un récapitulatif.
 
 Pour chaque compte rendu : ce que la conciergerie a déclaré (séjours, charges, bénéfice, commission, part du
-propriétaire), puis la correction proposée : le loyer et les charges locatives de la période (prorata journalier des
-quittances, article 5 du contrat) sont ajoutés aux charges servant au calcul du bénéfice, et la commission est
-recalculée. Les chiffres sont ceux de services/regularisation.py, donc ceux de l'écran « Régularisation ».
+propriétaire), puis la correction proposée : le loyer et les charges locatives de la période (montant mensuel des
+quittances, un mois comptant 30 jours ; article 5 du contrat) sont ajoutés aux charges servant au calcul
+du bénéfice, et la commission est recalculée. Les chiffres sont ceux de services/regularisation.py, donc ceux de
+l'écran « Régularisation ».
 
 Le loyer est payé par le propriétaire lui-même : il réduit la base de la commission, mais n'est pas retenu sur la
 somme que la conciergerie doit verser. Part corrigée = part déclarée + commission prise en trop.
@@ -26,12 +27,13 @@ from app.models import ConciergeStatement, Payout
 from app.services import comptes_rendus
 from app.services.contrat import conditions_applicables
 from app.services.rapports import _texte
-from app.services.regularisation import _loyers, _part, regularisation
+from app.services.regularisation import _loyers, _part, jours_couverts, mensuel, regularisation
 
 MOTIF = ("Article 5 du contrat : toutes les charges de l'appartement, fixes et variables, entrent dans le calcul du "
          "bénéfice. Le loyer et les charges locatives en font partie ; payés directement par le propriétaire, ils "
-         "n'apparaissent pas dans le compte rendu et sont donc ajoutés ici aux charges de la période, au prorata des "
-         "jours.")
+         "n'apparaissent pas dans le compte rendu et sont donc ajoutés ici aux charges de la période. Le loyer se "
+         "compte au mois, tel qu'il est payé (trimestre payé d'avance divisé par 3), un mois comptant 30 jours : "
+         "30 jours valent un mois de loyer.")
 RAPPEL = ("Le loyer est payé par le propriétaire : il réduit le bénéfice sur lequel la commission est calculée, mais "
           "il n'est pas retenu sur la somme qui revient au propriétaire. Si le bénéfice corrigé est négatif, la "
           "commission est nulle ; aucun report de déficit n'est appliqué (non prévu au contrat).")
@@ -88,6 +90,8 @@ def point(db: Session, statement_id: int) -> dict:
         if part > 0:
             debut, fin = e.service_period_start or e.expense_date, e.service_period_end or e.expense_date
             quittances.append({"libelle": e.label, "debut": debut, "fin": fin, "montant": e.amount_total,
+                               "mensuel": mensuel(e).quantize(Decimal(1)),
+                               "jours": jours_couverts(e, s.period_start, s.period_end),
                                "part": part.quantize(Decimal(1))})
     benefice, loyer = _d(ligne["benefice"]), _d(ligne["loyer"])
     prise, recalculee = _d(ligne["commission_prise"]), _d(ligne["commission_recalculee"])
@@ -163,7 +167,7 @@ def _elements(p: dict, styles) -> list:
         ["", "Déclaré", "Corrigé", "Écart"],
         [para("Chiffre d'affaires"), _fcfa(p["ca"]), _fcfa(p["ca"]), "-"],
         [para("Charges déclarées"), _fcfa(p["total_charges"]), _fcfa(p["total_charges"]), "-"],
-        [para(f"Loyer et charges locatives de la période ({p['jours']} jours)"), "0 FCFA", _fcfa(p["loyer"]),
+        [para(f"Loyer et charges locatives ({p['jours']} jours, mois de 30 jours)"), "non compté", _fcfa(p["loyer"]),
          _fcfa(p["loyer"], True)],
         [para("<b>Bénéfice servant au calcul de la commission</b>"), _fcfa(p["benefice"]), _fcfa(p["benefice_corrige"]),
          _fcfa(p["benefice_corrige"] - p["benefice"], True)],
@@ -200,12 +204,12 @@ def _elements(p: dict, styles) -> list:
                   "des cumuls. Ces cumuls reposent sur les parts annoncées dans les comptes rendus. "
                   f"Sommes effectivement versées au propriétaire à ce jour : <b>{_fcfa(a['recu'])}</b>, soit "
                   f"{_pourcentage(a['recu'], a['valeur'])} de l'investissement réellement récupéré.", "Note")])]
-    detail = [["Quittance (payée par le propriétaire)", "Période couverte", "Montant", "Part de la période"]]
-    detail += [[para(q["libelle"]), f"{_fr(q['debut'])} - {_fr(q['fin'])}", _fcfa(q["montant"]), _fcfa(q["part"])]
-               for q in p["quittances"]]
-    detail += [[para("<b>Total pour la période</b>"), "", "", _fcfa(p["loyer"])]]
+    detail = [["Quittance (payée par le propriétaire)", "Période payée", "Par mois", "Jours", "Part de la période"]]
+    detail += [[para(f"{q['libelle']} : {_fcfa(q['montant'])}"), f"{_fr(q['debut'])} - {_fr(q['fin'])}",
+                _fcfa(q["mensuel"]), f"{q['jours']} / 30", _fcfa(q["part"])] for q in p["quittances"]]
+    detail += [[para("<b>Total pour la période</b>"), "", "", "", _fcfa(p["loyer"])]]
     elements += [Spacer(1, 2 * mm), KeepTogether([texte("Annexe : détail du loyer de la période", "Heading2"),
-                                                  Table(detail, colWidths=[62 * mm, 44 * mm, 32 * mm, 32 * mm],
+                                                  Table(detail, colWidths=[54 * mm, 40 * mm, 28 * mm, 18 * mm, 30 * mm],
                                                         style=grille)])]
     if p["ecarts_calcul"]:
         elements.append(texte("Par ailleurs, le recalcul des totaux de votre compte rendu diffère sur : "
