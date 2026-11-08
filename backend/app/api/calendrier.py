@@ -127,5 +127,8 @@ def retirer_lien(ctx: Contexte = Depends(contexte)):
 def lancer_synchronisation(taches: BackgroundTasks, ctx: Contexte = Depends(contexte)):
     if not logement(ctx.db).ical_url_chiffre:
         raise HTTPException(409, "Aucun lien de calendrier Airbnb enregistré.")
+    # La session de la requête n'est fermée qu'après la tâche de fond : sa transaction de lecture est terminée ici,
+    # sinon la connexion resterait « idle in transaction » pendant tout le téléchargement
+    ctx.db.commit()
     taches.add_task(calendrier.synchroniser_en_arriere_plan, "manuel")
     return {"synchronisation": "en_cours"}
