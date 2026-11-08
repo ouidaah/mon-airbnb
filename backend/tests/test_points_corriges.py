@@ -90,8 +90,13 @@ def test_nouvelles_versions_puis_correction_des_onze_comptes_rendus(connecte, db
     ecarts = sum(D(ligne["ecart"]) for ligne in regularisation["lignes"])
     assert (a["ca_declare"], a["ca"]) == (D(5240234), D(5159984))  # le séjour de F. compté deux fois dans le cumul
     assert a["parts_declarees"] == D(3563381) and a["valeur"] == D(10607130) and a["recu"] == 0
-    assert a["parts_corrigees"] == D(3563382) + ecarts  # parts recalculées (arrondi du n°1) + commissions corrigées
+    loyers = sum(D(ligne["loyer"]) for ligne in regularisation["lignes"])
+    # parts recalculées (arrondi du n°1) + commissions corrigées, loyer déduit : il n'amortit pas l'investissement
+    assert a["parts_corrigees"] == D(3563382) + ecarts - loyers
     assert a["reste_corrige"] == a["valeur"] - a["parts_corrigees"]
+    with Session(db_vide) as db:  # n°1 corrigé par la conciergerie : 10 607 130 − 91 807 (part déclarée arrondie)
+        premier = db.scalar(select(ConciergeStatement.id).where(ConciergeStatement.number == 1))
+        assert points_corriges.point(db, premier)["amortissement"]["reste_corrige"] == D(10515324)
 
 
 def test_nouvelle_version_refusee_si_les_totaux_changent(db_vide):

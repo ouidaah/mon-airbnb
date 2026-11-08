@@ -53,7 +53,9 @@ def _fr(jour: date) -> str:
 
 def _amortissement(db: Session, s: ConciergeStatement, regularisees: list[dict]) -> dict | None:
     """Cumuls jusqu'à ce compte rendu inclus, comme les lignes « Chiffre d'affaires / Bénéfice / Retour sur
-    investissement » de la conciergerie : déclarés, puis recalculés avec la commission corrigée."""
+    investissement » de la conciergerie : déclarés, puis recalculés avec la commission corrigée. Le loyer que la
+    conciergerie rembourse au propriétaire ne fait que compenser celui qu'il a payé : il n'amortit pas
+    l'investissement, d'où la part nette de loyer (comme le n°1 corrigé de la conciergerie : 10 607 130 − 91 807)."""
     conditions = conditions_applicables(db, s.period_start)
     valeur = conditions.investment_value if conditions else None
     if valeur is None:
@@ -64,7 +66,7 @@ def _amortissement(db: Session, s: ConciergeStatement, regularisees: list[dict])
             break
         ca += c.chiffre_affaires
         parts += c.declare.owner_amount if c.declare.owner_amount is not None else c.part_proprietaire_theorique
-    ecarts = sum((_d(x["ecart"]) for x in regularisees if x["numero"] <= s.number), Decimal(0))
+    ecarts = sum((_d(x["ecart"]) - _d(x["loyer"]) for x in regularisees if x["numero"] <= s.number), Decimal(0))
     recu = Decimal(db.scalar(select(func.coalesce(func.sum(Payout.amount), 0)).where(Payout.payer == "conciergerie")))
     return {"valeur": valeur, "ca_declare": s.declared_cumulative_revenue, "ca": ca,
             "parts_declarees": s.declared_cumulative_profit, "parts_corrigees": parts + ecarts,
@@ -186,7 +188,7 @@ def _elements(p: dict, styles) -> list:
             ["", "Déclaré", "Corrigé", "Écart"],
             [para("Chiffre d'affaires cumulé"), _fcfa(a["ca_declare"]), _fcfa(a["ca"]),
              _ecart(a["ca"], a["ca_declare"])],
-            [para("Parts du propriétaire cumulées (« Bénéfice »)"), _fcfa(a["parts_declarees"]),
+            [para("Bénéfice cumulé du propriétaire, loyer déduit (« Bénéfice »)"), _fcfa(a["parts_declarees"]),
              _fcfa(a["parts_corrigees"]), _ecart(a["parts_corrigees"], a["parts_declarees"])],
             [para(f"<b>Reste à amortir</b> sur {_fcfa(a['valeur'])}"), _fcfa(a["reste_declare"]),
              _fcfa(a["reste_corrige"]), _ecart(a["reste_corrige"], a["reste_declare"])],
@@ -200,8 +202,9 @@ def _elements(p: dict, styles) -> list:
                 *grille.getCommands(), ("BACKGROUND", (0, 3), (-1, 3), colors.HexColor("#fff7e0"))])),
             Spacer(1, 2 * mm),
             texte(f"Colonne « Corrigé » : cumuls recalculés à partir des comptes rendus n°1 à n°{p['numero']}, "
-                  "commissions corrigées incluses ; l'écart comprend donc aussi les éventuelles erreurs de report "
-                  "des cumuls. Ces cumuls reposent sur les parts annoncées dans les comptes rendus. "
+                  "commission corrigée et loyer déduit : le loyer remboursé ne fait que compenser celui payé par le "
+                  "propriétaire, il n'amortit pas l'investissement. L'écart comprend aussi les éventuelles erreurs de "
+                  "report des cumuls. Ces cumuls reposent sur les parts annoncées dans les comptes rendus. "
                   f"Sommes effectivement versées au propriétaire à ce jour : <b>{_fcfa(a['recu'])}</b>, soit "
                   f"{_pourcentage(a['recu'], a['valeur'])} de l'investissement réellement récupéré.", "Note")])]
     detail = [["Quittance (payée par le propriétaire)", "Période payée", "Par mois", "Jours", "Part de la période"]]
