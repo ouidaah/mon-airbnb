@@ -8,6 +8,7 @@ import { formaterDate, MOYENS_PAIEMENT, STATUTS_DEPENSE } from "../lib/format";
 import type { Depense as D, DocumentJustificatif } from "../lib/types";
 import { useApi } from "../lib/useApi";
 import { useLectureSeule } from "../lib/session";
+import { useNotifier } from "../components/Notifications";
 
 type Historique = { at: string; action: string; avant: Record<string, unknown> | null; apres: Record<string, unknown> | null };
 
@@ -18,7 +19,7 @@ export default function Depense() {
   const historique = useApi<Historique[]>(`/api/depenses/${id}/historique`);
   const [edition, setEdition] = useState(false);
   const [motif, setMotif] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const notifier = useNotifier();
   const [erreurAction, setErreurAction] = useState<string | null>(null);
 
   const actualiser = () => {
@@ -35,7 +36,7 @@ export default function Depense() {
     try {
       const r = await api<{ document: DocumentJustificatif; deja_present: boolean }>("/api/justificatifs", { methode: "POST", formulaire });
       await api(`/api/depenses/${d.id}/justificatifs/${r.document.id}`, { methode: "POST" });
-      setMessage(r.deja_present ? "Ce fichier était déjà enregistré : il a simplement été rattaché." : "Justificatif ajouté.");
+      notifier(r.deja_present ? "Fichier déjà enregistré : il a été rattaché" : "Justificatif ajouté");
       actualiser();
     } catch (err) {
       setErreurAction((err as Error).message);
@@ -49,13 +50,14 @@ export default function Depense() {
       await api(`/api/depenses/${d.id}/annuler`, { methode: "POST", corps: { motif } });
       setMotif("");
       actualiser();
+      notifier("Dépense annulée");
     } catch (err) {
       setErreurAction((err as Error).message);
     }
   };
 
   return (
-    <Etat chargement={chargement} erreur={erreur}>
+    <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}>
       {d && (
         <>
           <p><Link to="/depenses">← Dépenses</Link></p>
@@ -67,7 +69,7 @@ export default function Depense() {
 
           {edition ? (
             <section className="carte">
-              <FormulaireDepense depense={d} onEnregistre={() => { setEdition(false); actualiser(); }} />
+              <FormulaireDepense depense={d} onEnregistre={() => { setEdition(false); actualiser(); notifier("Dépense modifiée"); }} />
               <button className="secondaire" onClick={() => setEdition(false)}>Abandonner</button>
             </section>
           ) : (
@@ -102,7 +104,6 @@ export default function Depense() {
                 <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={deposer} hidden />
               </label>
             )}
-            {message && <p className="ok">{message}</p>}
             <Erreur message={erreurAction} />
           </section>
 

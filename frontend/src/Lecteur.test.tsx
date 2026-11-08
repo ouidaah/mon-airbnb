@@ -49,7 +49,7 @@ test("connexion d'un cabinet : identifiant et mot de passe suffisent, bandeau de
   await userEvent.type(await screen.findByLabelText("Identifiant"), "cabinet");
   await userEvent.type(screen.getByLabelText("Mot de passe"), "Mot-de-passe-cabinet-2026");
   await userEvent.click(screen.getByRole("button", { name: "Se connecter" }));
-  expect(await screen.findByRole("status")).toHaveTextContent("Accès en lecture seule — Cabinet X, jusqu'au 31/01/2027");
+  expect(await screen.findByText(/Accès en lecture seule/)).toHaveTextContent("Accès en lecture seule — Cabinet X, jusqu'au 31/01/2027");
   expect(corps).toEqual([{ username: "cabinet", password: "Mot-de-passe-cabinet-2026" }]);
 });
 

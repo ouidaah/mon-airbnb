@@ -7,11 +7,13 @@ import { depuisCentimes, versCentimes } from "../lib/montants";
 import type { Versement } from "../lib/types";
 import { useApi } from "../lib/useApi";
 import { useLectureSeule } from "../lib/session";
+import { useNotifier } from "../components/Notifications";
 
 const MOYENS: Record<string, string> = { virement: "Virement", especes: "Espèces", mobile_money: "Mobile Money", cheque: "Chèque", autre: "Autre" };
 
 export default function Versements() {
   const lecteur = useLectureSeule();
+  const notifier = useNotifier();
   const { donnees, erreur, chargement, recharger } = useApi<Versement[]>("/api/versements");
   const [date, setDate] = useState(aujourdhui());
   const [montant, setMontant] = useState("");
@@ -35,6 +37,7 @@ export default function Versements() {
       setReference("");
       setNotes("");
       recharger();
+      notifier("Versement enregistré");
     } catch (err) {
       setErreurSaisie((err as Error).message);
     }
@@ -57,7 +60,7 @@ export default function Versements() {
         <Erreur message={erreurSaisie} />
         <button type="submit">Enregistrer le versement</button>
       </form>}
-      <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0 && "Aucun versement reçu à ce jour."}>
+      <Etat chargement={chargement} erreur={erreur} onReessayer={recharger} vide={donnees?.length === 0 && "Aucun versement reçu à ce jour."}>
         <ul className="lignes carte">
           {donnees?.map((v) => (
             <li key={v.id}>

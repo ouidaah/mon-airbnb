@@ -8,7 +8,7 @@ import { useLectureSeule } from "../lib/session";
 
 export default function ComptesRendus() {
   const lecteur = useLectureSeule();
-  const { donnees, erreur, chargement } = useApi<CompteRendu[]>("/api/comptes-rendus");
+  const { donnees, erreur, chargement, recharger } = useApi<CompteRendu[]>("/api/comptes-rendus");
 
   return (
     <>
@@ -17,7 +17,7 @@ export default function ComptesRendus() {
         {!lecteur && <Link to="/comptes-rendus/nouveau" className="bouton">+ Saisir</Link>}
       </div>
       <p className="discret">Montants tels que déclarés par la conciergerie, recalculés par l'application.</p>
-      <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0 && "Aucun compte rendu."}>
+      <Etat chargement={chargement} erreur={erreur} onReessayer={recharger} vide={donnees?.length === 0 && "Aucun compte rendu."}>
         <ul className="liste">
           {[...(donnees ?? [])].reverse().map((c) => (
             <li key={c.id}>

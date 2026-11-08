@@ -6,6 +6,7 @@ import { formaterDate, SOURCES } from "../lib/format";
 import { useApi } from "../lib/useApi";
 import { Badge, Champ, Erreur, Etat } from "./ui";
 import { useLectureSeule } from "../lib/session";
+import { useNotifier } from "./Notifications";
 
 type Jour = {
   date: string;
@@ -77,6 +78,7 @@ function NouveauBlocage({ onCree }: { onCree: () => void }) {
 
 export default function Calendrier() {
   const lecteur = useLectureSeule();
+  const notifier = useNotifier();
   const maintenant = new Date();
   const [mois, setMois] = useState(`${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, "0")}`);
   const [choisi, setChoisi] = useState<Jour | null>(null);
@@ -93,6 +95,7 @@ export default function Calendrier() {
   const retirer = async (id: number) => {
     await api(`/api/blocages/${id}`, { methode: "DELETE" });
     actualiser();
+    notifier("Blocage retiré");
   };
 
   return (
@@ -110,7 +113,7 @@ export default function Calendrier() {
         {!lecteur && <li><i className="point-presence" />Passage (caméra)</li>}
         <li><span className="marque-ecart">!</span>À vérifier</li>
       </ul>
-      <Etat chargement={vue.chargement} erreur={vue.erreur}>
+      <Etat chargement={vue.chargement} erreur={vue.erreur} onReessayer={vue.recharger}>
         {vue.donnees && (
           <>
             {!vue.donnees.fenetre && (
@@ -166,7 +169,7 @@ export default function Calendrier() {
           <h2>{lecteur ? "Blocages" : "Vos blocages"}</h2>
           {!lecteur && <button className="secondaire" onClick={() => setAjout(!ajout)}>{ajout ? "Fermer" : "+ Bloquer"}</button>}
         </div>
-        {ajout && <NouveauBlocage onCree={() => { setAjout(false); actualiser(); }} />}
+        {ajout && <NouveauBlocage onCree={() => { setAjout(false); actualiser(); notifier("Dates bloquées"); }} />}
         {blocages.donnees?.length === 0 && <p className="discret">Aucun blocage.</p>}
         <ul className="lignes">
           {blocages.donnees?.map((b) => (

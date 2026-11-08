@@ -23,14 +23,32 @@ export function Erreur({ message }: { message: string | null }) {
   ) : null;
 }
 
-export function Etat({ chargement, erreur, vide, children }: {
+/** Silhouette grise à la place du contenu attendu : l'écran ne « saute » pas quand les données arrivent. */
+export function Squelette({ lignes = 3 }: { lignes?: number }) {
+  return (
+    <div className="squelette" role="status" aria-busy="true" aria-label="Chargement">
+      {Array.from({ length: lignes }, (_, i) => <span key={i} className="squelette-ligne" />)}
+    </div>
+  );
+}
+
+export function Etat({ chargement, erreur, vide, onReessayer, children }: {
   chargement: boolean;
   erreur: string | null;
   vide?: string | false;
+  /** Relance le chargement ; à défaut, « Réessayer » recharge la page */
+  onReessayer?: () => void;
   children: ReactNode;
 }) {
-  if (erreur) return <Erreur message={erreur} />;
-  if (chargement) return <p className="discret">Chargement…</p>;
+  if (erreur) {
+    return (
+      <div className="erreur-reprise">
+        <Erreur message={erreur} />
+        <button className="secondaire" onClick={onReessayer ?? (() => window.location.reload())}>Réessayer</button>
+      </div>
+    );
+  }
+  if (chargement) return <Squelette />;
   if (vide) return <p className="vide">{vide}</p>;
   return <>{children}</>;
 }

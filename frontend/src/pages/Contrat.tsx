@@ -7,6 +7,7 @@ import { formaterDate } from "../lib/format";
 import { depuisCentimes, versCentimes } from "../lib/montants";
 import { useApi } from "../lib/useApi";
 import { useLectureSeule } from "../lib/session";
+import { useNotifier } from "../components/Notifications";
 
 type Version = {
   effective_from: string;
@@ -47,6 +48,7 @@ function montantOuNull(v: string): string | null {
 
 export default function Contrat() {
   const lecteur = useLectureSeule();
+  const notifier = useNotifier();
   const { donnees: c, erreur, chargement, recharger } = useApi<Contrat>("/api/contrat");
   const actuelle = c?.versions[0];
   const [ouvert, setOuvert] = useState(false);
@@ -72,6 +74,7 @@ export default function Contrat() {
       });
       setOuvert(false);
       recharger();
+      notifier("Avenant enregistré");
     } catch (err) {
       setErreurForm((err as Error).message);
     }
@@ -90,7 +93,7 @@ export default function Contrat() {
     <>
       <p><Link to="/parametres">← Plus</Link></p>
       <h1>Contrat de conciergerie</h1>
-      <Etat chargement={chargement} erreur={erreur} vide={c === null && "Aucun contrat enregistré."}>
+      <Etat chargement={chargement} erreur={erreur} onReessayer={recharger} vide={c === null && "Aucun contrat enregistré."}>
         {c && actuelle && (
           <>
             <section className="carte" aria-label="Conditions en vigueur">

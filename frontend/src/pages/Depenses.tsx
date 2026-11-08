@@ -8,12 +8,14 @@ import type { Categorie, Depense } from "../lib/types";
 import { api } from "../lib/api";
 import { useApi } from "../lib/useApi";
 import { useLectureSeule } from "../lib/session";
+import { useNotifier } from "../components/Notifications";
 
 type Liste = { depenses: Depense[]; total_par_devise: Record<string, string>; nombre: number };
 const PAGE = 100; // dépenses par page ; le nombre et les totaux portent sur toutes les dépenses filtrées
 
 export default function Depenses() {
   const lecteur = useLectureSeule();
+  const notifier = useNotifier();
   const [parametres, setParametres] = useSearchParams();
   const [creation, setCreation] = useState(false);
   const { donnees, erreur, chargement, recharger } = useApi<Liste>(`/api/depenses?${parametres.toString()}&limite=${PAGE}`);
@@ -48,7 +50,7 @@ export default function Depenses() {
       </div>
       {creation && (
         <section className="carte">
-          <FormulaireDepense onEnregistre={() => { setCreation(false); recharger(); }} />
+          <FormulaireDepense onEnregistre={() => { setCreation(false); recharger(); notifier("Dépense enregistrée"); }} />
         </section>
       )}
 
@@ -68,7 +70,7 @@ export default function Depenses() {
         </label>
       </div>
 
-      <Etat chargement={chargement} erreur={erreur} vide={donnees?.nombre === 0 && "Aucune dépense pour ces critères."}>
+      <Etat chargement={chargement} erreur={erreur} onReessayer={recharger} vide={donnees?.nombre === 0 && "Aucune dépense pour ces critères."}>
         {donnees && (
           <>
             <p>

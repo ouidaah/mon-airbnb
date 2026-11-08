@@ -175,7 +175,7 @@ export default function Presence() {
 
       {enCours ? <Validation capture={enCours} onFini={actualiser} /> : <Ajout mois={mois} onDepose={setEnCours} />}
 
-      <Etat chargement={vue.chargement} erreur={vue.erreur}>
+      <Etat chargement={vue.chargement} erreur={vue.erreur} onReessayer={vue.recharger}>
         {vue.donnees && (
           <section className="carte" aria-label={`Présence en ${libelleMois(mois)}`}>
             <h2>{libelleMois(mois)}</h2>
@@ -211,7 +211,7 @@ export default function Presence() {
         )}
       </Etat>
 
-      <Etat chargement={synthese.chargement} erreur={synthese.erreur}>
+      <Etat chargement={synthese.chargement} erreur={synthese.erreur} onReessayer={synthese.recharger}>
         {synthese.donnees && (
           <section className="carte" aria-label="Périodes de présence">
             <h2>Périodes de présence</h2>

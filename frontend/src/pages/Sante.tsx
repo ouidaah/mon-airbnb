@@ -27,13 +27,13 @@ function taille(octets: number): string {
 }
 
 export default function PageSante() {
-  const { donnees: s, erreur, chargement } = useApi<Sante>("/api/sante");
+  const { donnees: s, erreur, chargement, recharger } = useApi<Sante>("/api/sante");
   return (
     <>
       <p><Link to="/parametres">← Plus</Link></p>
       <h1>Santé de l'application</h1>
       <p className="discret">Tâches automatiques du serveur. Un échec vous est signalé par e-mail (à vous seul).</p>
-      <Etat chargement={chargement} erreur={erreur}>
+      <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}>
         {s && (
           <>
             <ul className="liste">

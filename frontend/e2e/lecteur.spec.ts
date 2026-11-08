@@ -7,7 +7,7 @@ async function seConnecterCommeCabinet(page: Page) {
   await page.getByLabel("Identifiant").fill("cabinet");
   await page.getByLabel("Mot de passe").fill(MOT_DE_PASSE);
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("status")).toContainText("Accès en lecture seule — Cabinet de test");
+  await expect(page.getByText(/Accès en lecture seule/)).toContainText("Accès en lecture seule — Cabinet de test");
 }
 
 test("cabinet : consultation en lecture seule, sans saisie ni données privées", async ({ page }) => {

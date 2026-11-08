@@ -127,7 +127,7 @@ export default function Imports() {
       {lot && <Apercu lot={lot} onFini={() => { setLot(null); historique.recharger(); }} />}
 
       <h2>Historique</h2>
-      <Etat chargement={historique.chargement} erreur={historique.erreur} vide={historique.donnees?.length === 0 && "Aucun import."}>
+      <Etat chargement={historique.chargement} erreur={historique.erreur} onReessayer={historique.recharger} vide={historique.donnees?.length === 0 && "Aucun import."}>
         <ul className="lignes carte">
           {historique.donnees?.map((h) => (
             <li key={h.id}>

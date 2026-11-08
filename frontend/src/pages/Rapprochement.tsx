@@ -34,7 +34,7 @@ const TON: Record<string, "ok" | "attention" | "alerte" | "neutre"> = {
 
 export default function Rapprochement() {
   const lecteur = useLectureSeule();
-  const { donnees: r, erreur, chargement } = useApi<Rapprochement>("/api/rapprochement/airbnb");
+  const { donnees: r, erreur, chargement, recharger } = useApi<Rapprochement>("/api/rapprochement/airbnb");
   const [tout, setTout] = useState(false);
   const lignes = r?.lignes.filter((l) => tout || A_VERIFIER.includes(l.statut)) ?? [];
 
@@ -45,7 +45,7 @@ export default function Rapprochement() {
         Séjour par séjour : ce que dit Airbnb (export importé) et ce que déclare la conciergerie. Conversion de contrôle
         à la parité fixe ({r?.parite ?? "1 € = 655,957 FCFA"}). Ce sont des points à vérifier, pas des conclusions.
       </p>
-      <Etat chargement={chargement} erreur={erreur}
+      <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}
         vide={r?.imports === 0 && "Aucun export Airbnb importé pour l'instant."}>
         {r && (
           <>

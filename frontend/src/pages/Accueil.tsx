@@ -25,7 +25,7 @@ export default function Accueil() {
   return (
     <>
       <h1>Accueil</h1>
-      <Etat chargement={solde.chargement} erreur={solde.erreur}
+      <Etat chargement={solde.chargement} erreur={solde.erreur} onReessayer={solde.recharger}
         vide={s?.nombre_comptes_rendus === 0 && "Aucun compte rendu saisi. Commencez par saisir ou reprendre les comptes rendus de la conciergerie."}>
         {s && (
           <section className="carte carte-forte" aria-label="Solde dû par la conciergerie">

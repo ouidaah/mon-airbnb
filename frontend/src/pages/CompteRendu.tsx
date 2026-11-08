@@ -7,10 +7,10 @@ import { useApi } from "../lib/useApi";
 
 export default function CompteRendu() {
   const { id } = useParams();
-  const { donnees: c, erreur, chargement } = useApi<CR>(`/api/comptes-rendus/${id}`);
+  const { donnees: c, erreur, chargement, recharger } = useApi<CR>(`/api/comptes-rendus/${id}`);
 
   return (
-    <Etat chargement={chargement} erreur={erreur}>
+    <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}>
       {c && (
         <>
           <p><Link to="/comptes-rendus">← Comptes rendus</Link></p>

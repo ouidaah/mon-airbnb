@@ -5,6 +5,7 @@ import { Badge, Champ, Erreur, Etat, Montant } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate } from "../lib/format";
 import { useLectureSeule } from "../lib/session";
+import { useNotifier } from "../components/Notifications";
 
 type Anomalie = {
   id: number;
@@ -34,11 +35,13 @@ const STATUTS: Record<string, string> = {
 function Traitement({ a, onFait }: { a: Anomalie; onFait: () => void }) {
   const [statut, setStatut] = useState(a.statut);
   const [note, setNote] = useState(a.note ?? "");
+  const notifier = useNotifier();
   const [erreur, setErreur] = useState<string | null>(null);
   const enregistrer = async () => {
     setErreur(null);
     try {
       await api(`/api/anomalies/${a.id}`, { methode: "PATCH", corps: { statut, note } });
+      notifier("Point mis à jour");
       onFait();
     } catch (err) {
       setErreur((err as Error).message);

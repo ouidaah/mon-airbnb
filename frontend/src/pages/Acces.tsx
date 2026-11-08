@@ -5,6 +5,7 @@ import { Badge, Champ, Erreur, Etat } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate } from "../lib/format";
 import { useApi } from "../lib/useApi";
+import { useNotifier } from "../components/Notifications";
 
 type Compte = {
   id: number;
@@ -102,13 +103,15 @@ function LigneCompte({ c, onChange, onIdentifiants }: { c: Compte; onChange: () 
   const [dernierJour, setDernierJour] = useState(dansJours(90));
   const [motDePasse, setMotDePasse] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
+  const notifier = useNotifier();
 
-  const agir = async (action: () => Promise<unknown>) => {
+  const agir = async (action: () => Promise<unknown>, confirmation?: string) => {
     setErreur(null);
     try {
       await action();
       setMode(null);
       onChange();
+      if (confirmation) notifier(confirmation);
     } catch (err) {
       setErreur((err as Error).message);
     } finally {
@@ -120,7 +123,7 @@ function LigneCompte({ c, onChange, onIdentifiants }: { c: Compte; onChange: () 
 
   const revoquer = () => {
     if (window.confirm(`Couper immédiatement l'accès de ${c.username} ?`)) {
-      agir(() => api(`/api/comptes/lecteurs/${c.id}/revoquer`, { methode: "POST" }));
+      agir(() => api(`/api/comptes/lecteurs/${c.id}/revoquer`, { methode: "POST" }), `Accès de ${c.username} révoqué`);
     }
   };
 
@@ -154,7 +157,7 @@ function LigneCompte({ c, onChange, onIdentifiants }: { c: Compte; onChange: () 
           agir(async () => {
             if (mode === "prolonger") return api(`/api/comptes/lecteurs/${c.id}/prolonger`, { methode: "POST", corps });
             onIdentifiants(await api<Identifiants>(`/api/comptes/lecteurs/${c.id}/reactiver`, { methode: "POST", corps }));
-          });
+          }, mode === "prolonger" ? `Accès de ${c.username} prolongé` : undefined);
         }}>
           {mode === "reactiver" && (
             <p className="pleine-largeur discret">
@@ -197,7 +200,7 @@ export default function Acces() {
       {creation && !identifiants && (
         <Creation onCree={(id) => { setIdentifiants(id); setCreation(false); recharger(); }} />
       )}
-      <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0 && "Aucun accès pour l'instant."}>
+      <Etat chargement={chargement} erreur={erreur} onReessayer={recharger} vide={donnees?.length === 0 && "Aucun accès pour l'instant."}>
         <ul className="liste">
           {donnees?.map((c) => <LigneCompte key={c.id} c={c} onChange={recharger} onIdentifiants={setIdentifiants} />)}
         </ul>

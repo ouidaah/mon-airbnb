@@ -9,6 +9,7 @@ import { depuisCentimes, versCentimes } from "../lib/montants";
 import type { Reservation } from "../lib/types";
 import { useApi } from "../lib/useApi";
 import { useLectureSeule } from "../lib/session";
+import { useNotifier } from "../components/Notifications";
 
 type Mvt = { kind: string; amount: string };
 
@@ -75,6 +76,7 @@ function NouvelleReservation({ onEnregistre }: { onEnregistre: () => void }) {
 
 export default function Reservations() {
   const lecteur = useLectureSeule();
+  const notifier = useNotifier();
   const { donnees, erreur, chargement, recharger } = useApi<Reservation[]>("/api/reservations");
   const [creation, setCreation] = useState(false);
   const [vue, setVue] = useState<"calendrier" | "liste">("calendrier");
@@ -89,9 +91,9 @@ export default function Reservations() {
         <button role="tab" aria-selected={vue === "calendrier"} className={vue === "calendrier" ? "" : "secondaire"} onClick={() => setVue("calendrier")}>Calendrier</button>
         <button role="tab" aria-selected={vue === "liste"} className={vue === "liste" ? "" : "secondaire"} onClick={() => setVue("liste")}>Liste</button>
       </div>
-      {creation && <section className="carte"><NouvelleReservation onEnregistre={() => { setCreation(false); recharger(); }} /></section>}
+      {creation && <section className="carte"><NouvelleReservation onEnregistre={() => { setCreation(false); recharger(); notifier("Séjour enregistré"); }} /></section>}
       {vue === "calendrier" && <Calendrier />}
-      {vue === "liste" && <Etat chargement={chargement} erreur={erreur} vide={donnees?.length === 0 && "Aucun séjour enregistré."}>
+      {vue === "liste" && <Etat chargement={chargement} erreur={erreur} onReessayer={recharger} vide={donnees?.length === 0 && "Aucun séjour enregistré."}>
         <ul className="liste">
           {donnees?.map((r) => (
             <li key={r.id} className={`carte ${r.status === "annulee" ? "annulee" : ""}`}>

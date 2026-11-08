@@ -25,7 +25,7 @@ type Regularisation = {
 };
 
 export default function Regularisation() {
-  const { donnees: r, erreur, chargement } = useApi<Regularisation>("/api/conciergerie/regularisation");
+  const { donnees: r, erreur, chargement, recharger } = useApi<Regularisation>("/api/conciergerie/regularisation");
   return (
     <>
       <p><Link to="/">← Accueil</Link></p>
@@ -35,7 +35,7 @@ export default function Regularisation() {
         de chaque compte rendu, ils réduisent la commission de 20 %. Ce calcul sert de base de discussion : ce n'est pas
         un avis juridique.
       </p>
-      <Etat chargement={chargement} erreur={erreur}
+      <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}
         vide={r?.applicable === false && "Le contrat ne prévoit pas la déduction du loyer (voir Contrat de conciergerie)."}>
         {r && (
           <>

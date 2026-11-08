@@ -58,7 +58,7 @@ export default function Internet() {
         Rechargements confirmés par Isocel dans votre messagerie, relevés chaque matin en lecture seule (aucun message
         n'est modifié). Un e-mail prouve qu'un rechargement a eu lieu, pas qui l'a payé.
       </p>
-      <Etat chargement={chargement} erreur={erreur}>
+      <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}>
         {s && (
           <>
             <section className="carte carte-forte" aria-label="Contrôle des comptes rendus">

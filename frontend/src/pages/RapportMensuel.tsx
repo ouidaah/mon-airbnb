@@ -37,7 +37,7 @@ function valeur(i: Indicateur): string {
 
 export default function RapportMensuel() {
   const [mois, setMois] = useState(moisPrecedent());
-  const { donnees: r, erreur, chargement } = useApi<Rapport>(`/api/rapports/mensuel?mois=${mois}`);
+  const { donnees: r, erreur, chargement, recharger } = useApi<Rapport>(`/api/rapports/mensuel?mois=${mois}`);
 
   return (
     <>
@@ -48,7 +48,7 @@ export default function RapportMensuel() {
         <a className="bouton" href={`/api/rapports/mensuel.pdf?mois=${mois}`}>Télécharger le PDF</a>
       </div>
       <p className="discret">Le rapport du mois écoulé vous est aussi envoyé par e-mail le 15 de chaque mois.</p>
-      <Etat chargement={chargement} erreur={erreur}>
+      <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}>
         {r && (
           <>
             <p><strong>{r.libelle}</strong> · {COUVERTURE[r.couverture]} · comptes rendus {r.comptes_rendus.map((n) => `n°${n}`).join(", ") || "aucun"}</p>

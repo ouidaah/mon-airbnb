@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, NavLink, Navigate, Route, Routes } from "react-router-dom";
 
+import { Notifications } from "./components/Notifications";
+import { Squelette } from "./components/ui";
 import { api, definirJetonCsrf } from "./lib/api";
 import { LectureSeule, PAGES_PROPRIETAIRE, type Session } from "./lib/session";
 import Acces from "./pages/Acces";
@@ -50,7 +52,7 @@ export default function App() {
     return () => window.removeEventListener("session-expiree", expiree);
   }, [ouvrir]);
 
-  if (session === undefined) return <p className="discret centre">Chargement…</p>;
+  if (session === undefined) return <main className="contenu"><Squelette lignes={4} /></main>;
   if (session === null) return <Connexion onConnecte={ouvrir} />;
 
   const deconnecter = async () => {
@@ -66,6 +68,7 @@ export default function App() {
 
   return (
     <LectureSeule.Provider value={lecteur}>
+    <Notifications>
     <BrowserRouter>
       <header className="entete">
         <strong>Mon Airbnb</strong>
@@ -112,6 +115,7 @@ export default function App() {
         ))}
       </nav>
     </BrowserRouter>
+    </Notifications>
     </LectureSeule.Provider>
   );
 }

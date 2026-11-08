@@ -107,7 +107,7 @@ export default function TableauDeBord() {
   const [libre, setLibre] = useState({ debut: "2025-10", fin: moisCourant() });
   const periode = choix === "libre" ? libre : PERIODES[choix]();
   const requete = new URLSearchParams(Object.entries(periode).filter(([, v]) => v) as [string, string][]).toString();
-  const { donnees: t, erreur, chargement } = useApi<Tableau>(`/api/tableau-de-bord${requete ? `?${requete}` : ""}`);
+  const { donnees: t, erreur, chargement, recharger } = useApi<Tableau>(`/api/tableau-de-bord${requete ? `?${requete}` : ""}`);
   const parCle = new Map(t?.indicateurs.map((i) => [i.cle, i]));
   const tuiles = (cles: string[]) => cles.map((c) => parCle.get(c)).filter((i): i is Indicateur => !!i)
     .map((i) => <Tuile key={i.cle} i={i} />);
@@ -132,7 +132,7 @@ export default function TableauDeBord() {
         )}
       </div>
 
-      <Etat chargement={chargement} erreur={erreur} vide={vide && "Aucune donnée sur cette période : aucun compte rendu ni séjour enregistré."}>
+      <Etat chargement={chargement} erreur={erreur} onReessayer={recharger} vide={vide && "Aucune donnée sur cette période : aucun compte rendu ni séjour enregistré."}>
         {t && (
           <>
             {t.avertissements.map((a) => <p key={a} className="attention">⚠ {a}</p>)}
