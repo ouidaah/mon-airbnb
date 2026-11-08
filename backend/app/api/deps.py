@@ -2,6 +2,7 @@
 
 import hmac
 import ipaddress
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -18,9 +19,21 @@ from app.services.audit import journaliser
 METHODES_SURES = {"GET", "HEAD", "OPTIONS"}
 # Comptes lecteurs (Sprint 9) : seules modifications permises, celles qui concernent leur propre session
 ECRITURES_PERMISES_LECTEUR = {"/api/auth/logout", "/api/auth/mot-de-passe"}
-# D29 : présence (caméra), relevé internet (messagerie du propriétaire) et administration restent privés
-LECTURES_INTERDITES_LECTEUR = ("/api/presence", "/api/internet", "/api/exports/internet/", "/api/sante",
-                               "/api/calendrier/synchronisation", "/api/comptes/")
+# Liste blanche des lectures d'un lecteur : toute route qui n'y figure pas lui est refusée, y compris les routes
+# ajoutées plus tard. D29 : présence (caméra), relevé internet, santé, administration et imports restent privés.
+_ID = r"\d+"
+LECTURES_PERMISES_LECTEUR = tuple(re.compile(motif) for motif in (
+    r"/api/auth/session",
+    r"/api/tableau-de-bord",
+    r"/api/logement", r"/api/categories", r"/api/fournisseurs",
+    rf"/api/comptes-rendus(/{_ID})?",
+    r"/api/conciergerie/(solde|regularisation)", r"/api/versements",
+    rf"/api/depenses(/{_ID}(/historique)?)?", rf"/api/justificatifs/{_ID}/fichier",
+    rf"/api/reservations(/{_ID})?", r"/api/calendrier/(mois|ecarts)", r"/api/blocages",
+    r"/api/rapprochement/airbnb",
+    r"/api/anomalies", r"/api/contrat", r"/api/rapports/mensuel(\.pdf)?",
+    r"/api/exports/(depenses|sejours|comptes-rendus|mensuel|points)/(csv|xlsx)",
+))
 CATEGORIES_PRIVEES = frozenset({"presence", "internet"})  # anomalies issues de ces données, masquées aux lecteurs
 
 
@@ -81,8 +94,11 @@ def contexte(request: Request, db: Session = Depends(get_session)) -> Contexte:
 
     if user.lecteur:
         chemin = request.scope["path"]  # chemin décodé, celui que le routeur utilise
-        ecriture = request.method not in METHODES_SURES and chemin not in ECRITURES_PERMISES_LECTEUR
-        if ecriture or chemin.startswith(LECTURES_INTERDITES_LECTEUR):
+        if request.method in METHODES_SURES:
+            permis = any(motif.fullmatch(chemin) for motif in LECTURES_PERMISES_LECTEUR)
+        else:
+            permis = chemin in ECRITURES_PERMISES_LECTEUR
+        if not permis:
             # Refus journalisé : une tentative de modification par un lecteur doit rester visible
             journaliser(db, "lecteur_refus", user_id=user.id, ip=adresse_ip(request), entite=user,
                         apres={"methode": request.method, "chemin": chemin[:200]})

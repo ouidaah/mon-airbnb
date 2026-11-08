@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app import cli
-from app.api.deps import ECRITURES_PERMISES_LECTEUR
+from app.api.deps import ECRITURES_PERMISES_LECTEUR, LECTURES_PERMISES_LECTEUR
 from app.main import ROUTES_PUBLIQUES, app
 from tests.conftest import MOT_DE_PASSE, besoin_db
 
@@ -283,3 +283,25 @@ def test_reactivation_et_nouveau_mot_de_passe(connecte, db_vide, monkeypatch):
         actions = c.execute(text("SELECT action FROM audit_log WHERE action LIKE 'lecteur_%' ORDER BY id"))
         assert list(actions.scalars()) == ["lecteur_cree", "lecteur_revoque", "lecteur_reactive",
                                            "lecteur_nouveau_mot_de_passe"]
+
+
+@besoin_db
+def test_lecteur_en_liste_blanche(client_lecteur):
+    """Toute route de lecture absente de la liste blanche est refusée : une route ajoutée plus tard reste fermée
+    au cabinet tant qu'elle n'y est pas inscrite. Et chaque entrée de la liste correspond à une route existante."""
+    utilisees = set()
+    for chemin_modele, methodes in app.openapi()["paths"].items():
+        if "get" not in methodes or chemin_modele in ROUTES_PUBLIQUES:
+            continue
+        chemin = re.sub(r"\{[^}]+\}", "1", chemin_modele)
+        if chemin_modele == "/api/exports/{jeu}/{format_fichier}":
+            chemin = "/api/exports/internet/csv"  # le seul export interdit ; les autres sont vérifiés ailleurs
+        motifs = [m for m in LECTURES_PERMISES_LECTEUR if m.fullmatch(chemin)]
+        utilisees.update(m.pattern for m in motifs)
+        if not motifs:
+            reponse = client_lecteur.get(chemin)
+            assert reponse.status_code == 403, f"GET {chemin_modele} répond {reponse.status_code} au lecteur"
+    exports = r"/api/exports/(depenses|sejours|comptes-rendus|mensuel|points)/(csv|xlsx)"
+    assert {m.pattern for m in LECTURES_PERMISES_LECTEUR} - utilisees == {exports}
+    assert client_lecteur.get("/api/imports").status_code == 403
+    assert client_lecteur.get("/api/exports/sejours/csv").status_code == 200

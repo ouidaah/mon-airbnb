@@ -27,3 +27,8 @@ def downgrade() -> None:
     # Colonnes rétablies vides : la version 0012 ne demande le code qu'aux comptes qui ont une clé
     op.add_column("app_user", sa.Column("totp_secret_chiffre", sa.Text))
     op.add_column("app_user", sa.Column("totp_last_step", sa.BigInteger))
+    # Contrainte de 0012 rétablie pour les nouveaux comptes. NOT VALID : les lecteurs créés sans clé depuis 0013
+    # sont conservés (la contrainte validée refuserait de se créer tant qu'ils existent)
+    op.drop_constraint(op.f("ck_app_user_lecteur_encadre"), "app_user", type_="check")
+    op.execute("ALTER TABLE app_user ADD CONSTRAINT ck_app_user_lecteur_encadre CHECK (role = 'proprietaire' OR "
+               "(expires_at IS NOT NULL AND totp_secret_chiffre IS NOT NULL)) NOT VALID")

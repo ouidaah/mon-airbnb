@@ -13,8 +13,9 @@ cd "$APP_DIR"
 lire_env() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"; }
 PORT="$(lire_env PORT)"
 
+# Pas de base en service (toute première installation) : rien à sauvegarder
 if [ -n "$(docker compose ps -q db 2>/dev/null)" ]; then
-    bash deploy/backup.sh avant-deploiement
+    bash deploy/backup.sh avant-deploiement         || { echo "Sauvegarde échouée : déploiement annulé, rien n'a été modifié." >&2; exit 1; }
 fi
 
 docker compose pull api web

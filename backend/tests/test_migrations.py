@@ -54,3 +54,29 @@ def test_health_avec_base(alembic_cfg):
     assert reponse.status_code == 200
     derniere = ScriptDirectory.from_config(alembic_cfg).get_current_head()
     assert reponse.json() == {"status": "ok", "version": "0.1.0", "database": "ok", "migration": derniere}
+
+
+def test_descente_et_remontee_de_0013_avec_un_lecteur(alembic_cfg):
+    """0013 (lecteurs sans double authentification) se descend et se remonte, même avec un lecteur en base."""
+    command.upgrade(alembic_cfg, "head")
+    engine = create_engine(URL)
+    contrainte = ("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                  "WHERE conname = 'ck_app_user_lecteur_encadre'")
+    lecteur = ("INSERT INTO app_user (username, password_hash, role, expires_at) "
+               "VALUES (:u, 'h', 'lecteur', now() + interval '30 days')")
+    with engine.begin() as c:
+        c.execute(text(lecteur), {"u": "cabinet"})
+
+    command.downgrade(alembic_cfg, "0012")
+    with engine.connect() as c:
+        definition = c.execute(text(contrainte)).scalar()
+        assert "totp_secret_chiffre IS NOT NULL" in definition  # contrainte de 0012 rétablie
+        assert c.execute(text("SELECT count(*) FROM app_user WHERE username = 'cabinet'")).scalar() == 1
+    with pytest.raises(DBAPIError), engine.begin() as c:  # appliquée aux nouveaux comptes
+        c.execute(text(lecteur), {"u": "autre"})
+
+    command.upgrade(alembic_cfg, "head")
+    with engine.connect() as c:
+        assert "totp" not in c.execute(text(contrainte)).scalar()
+    with engine.begin() as c:
+        c.execute(text(lecteur), {"u": "autre"})
