@@ -26,7 +26,7 @@ LECTURES_PERMISES_LECTEUR = tuple(re.compile(motif) for motif in (
     r"/api/auth/session",
     r"/api/tableau-de-bord",
     r"/api/logement", r"/api/categories", r"/api/fournisseurs",
-    rf"/api/comptes-rendus(/{_ID})?",
+    rf"/api/comptes-rendus(/{_ID}(/correction\.pdf)?)?", r"/api/conciergerie/corrections\.pdf",
     r"/api/conciergerie/(solde|regularisation)", r"/api/versements",
     rf"/api/depenses(/{_ID}(/historique)?)?", rf"/api/justificatifs/{_ID}/fichier",
     rf"/api/reservations(/{_ID})?", r"/api/calendrier/(mois|ecarts)", r"/api/blocages",

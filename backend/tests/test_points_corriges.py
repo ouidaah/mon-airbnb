@@ -1,0 +1,92 @@
+"""PDF « déclaré / corrigé » par compte rendu, à adresser à la conciergerie (loyer intégré, commission recalculée)."""
+
+import json
+from datetime import date
+from decimal import Decimal as D
+from pathlib import Path
+
+import pytest
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models import AuditLog, ConciergeStatement, Expense
+from app.services import points_corriges
+from app.services.comptes_rendus import importer_historique
+from tests.conftest import besoin_db
+from tests.test_regularisation import _preparer
+
+pytestmark = besoin_db
+
+
+def test_chiffres_identiques_a_la_regularisation(connecte, db_vide):
+    _preparer(db_vide)
+    regularisation = connecte.get("/api/conciergerie/regularisation").json()["lignes"]
+    with Session(db_vide) as db:
+        points = [points_corriges.point(db, ligne["statement_id"]) for ligne in regularisation]
+    for p, ligne in zip(points, regularisation, strict=True):
+        assert (p["loyer"], p["commission"], p["commission_corrigee"], p["ecart"]) == (
+            D(ligne["loyer"]), D(ligne["commission_prise"]), D(ligne["commission_recalculee"]), D(ligne["ecart"]))
+        assert p["benefice_corrige"] == p["benefice"] - p["loyer"]
+        # Le loyer, payé par le propriétaire, n'est pas retenu sur sa part : seule la commission change
+        assert p["part_corrigee"] == p["part"] + p["ecart"]
+        assert sum(q["part"] for q in p["quittances"]) - p["loyer"] in (D(-2), D(-1), D(0), D(1), D(2))  # arrondis
+    assert sum(p["ecart"] for p in points) == D(589950)
+    assert sum(p["part_corrigee"] for p in points) == D(3811108)  # solde après régularisation, avant versements
+    assert {p["numero"] for p in points if p["commission_corrigee"] == 0} == {2, 5, 6, 8}  # périodes déficitaires
+
+
+def test_pdf_par_compte_rendu_et_recapitulatif(connecte, db_vide):
+    _preparer(db_vide)
+    premier = connecte.get("/api/comptes-rendus").json()[0]
+    reponse = connecte.get(f"/api/comptes-rendus/{premier['id']}/correction.pdf")
+    assert reponse.status_code == 200 and reponse.content.startswith(b"%PDF")
+    nom = f"compte-rendu-{premier['number']}-correction.pdf"
+    assert reponse.headers["content-disposition"] == f'attachment; filename="{nom}"'
+    tous = connecte.get("/api/conciergerie/corrections.pdf")
+    assert tous.status_code == 200 and tous.content.startswith(b"%PDF") and len(tous.content) > len(reponse.content)
+    assert connecte.get("/api/comptes-rendus/999999/correction.pdf").status_code == 404
+
+
+def test_sans_deduction_du_loyer_au_contrat(connecte, db_vide):
+    _preparer(db_vide, loyer_deduit=False)
+    premier = connecte.get("/api/comptes-rendus").json()[0]
+    reponse = connecte.get(f"/api/comptes-rendus/{premier['id']}/correction.pdf")
+    assert reponse.status_code == 404 and "ne prévoit pas" in reponse.json()["detail"]
+    assert connecte.get("/api/conciergerie/corrections.pdf").status_code == 404
+
+
+VERSIONS = (Path(__file__).parent / "data" / "comptes_rendus_versions_2026-10.json").read_text("utf-8")
+
+
+def test_nouvelles_versions_puis_correction_des_onze_comptes_rendus(connecte, db_vide):
+    _preparer(db_vide)
+    with Session(db_vide) as db:
+        messages = importer_historique(db, VERSIONS, mettre_a_jour=True)
+        db.commit()
+    assert messages[0].startswith("Compte rendu n°1 : mis à jour (declared_remaining 10269164.00 → 10245324")
+    assert messages[1].startswith("Compte rendu n°9 : mis à jour (period_end 2026-07-05 → 2026-07-13")
+    assert messages[3] == "Compte rendu n°11 : repris (3 séjours, 4 charges)"
+    with Session(db_vide) as db:
+        assert importer_historique(db, VERSIONS, mettre_a_jour=True)[1] == "Compte rendu n°9 : déjà présent, inchangé"
+        neuf = db.scalar(select(ConciergeStatement).where(ConciergeStatement.number == 9))
+        depenses = db.scalars(select(Expense).where(Expense.statement_id == neuf.id))
+        dates = {(e.expense_date, e.service_period_end) for e in depenses}
+        assert dates == {(date(2026, 7, 13), date(2026, 7, 12))}  # les dépenses du compte rendu suivent la période
+        journal = db.scalar(select(func.count()).select_from(AuditLog)
+                            .where(AuditLog.action == "compte_rendu_nouvelle_version"))
+        assert journal == 3
+
+    comptes = connecte.get("/api/comptes-rendus").json()
+    onze = next(c for c in comptes if c["number"] == 11)
+    assert onze["chiffre_affaires"] == "480595.00" and onze["sejours"] == 3
+    regularisation = connecte.get("/api/conciergerie/regularisation").json()
+    assert [ligne["numero"] for ligne in regularisation["lignes"]] == list(range(1, 12))
+    assert connecte.get(f"/api/comptes-rendus/{onze['id']}/correction.pdf").status_code == 200
+
+
+def test_nouvelle_version_refusee_si_les_totaux_changent(db_vide):
+    _preparer(db_vide)
+    modifie = json.loads(VERSIONS)
+    modifie["comptes_rendus"][1]["declare"]["commission"] = 1
+    with Session(db_vide) as db, pytest.raises(ValueError, match="une nouvelle saisie est nécessaire"):
+        importer_historique(db, json.dumps(modifie), mettre_a_jour=True)

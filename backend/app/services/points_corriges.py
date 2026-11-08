@@ -1,0 +1,204 @@
+"""PDF « déclaré / corrigé » à adresser à la conciergerie, un par compte rendu (« point »), et un récapitulatif.
+
+Pour chaque compte rendu : ce que la conciergerie a déclaré (séjours, charges, bénéfice, commission, part du
+propriétaire), puis la correction proposée : le loyer et les charges locatives de la période (prorata journalier des
+quittances, article 5 du contrat) sont ajoutés aux charges servant au calcul du bénéfice, et la commission est
+recalculée. Les chiffres sont ceux de services/regularisation.py, donc ceux de l'écran « Régularisation ».
+
+Le loyer est payé par le propriétaire lui-même : il réduit la base de la commission, mais n'est pas retenu sur la
+somme que la conciergerie doit verser. Part corrigée = part déclarée + commission prise en trop.
+Ton neutre : une proposition de correction, pas une accusation.
+"""
+
+import io
+from datetime import date
+from decimal import Decimal
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import ConciergeStatement
+from app.services import comptes_rendus
+from app.services.rapports import _texte
+from app.services.regularisation import _loyers, _part, regularisation
+
+MOTIF = ("Article 5 du contrat : toutes les charges de l'appartement, fixes et variables, entrent dans le calcul du "
+         "bénéfice. Le loyer et les charges locatives en font partie ; payés directement par le propriétaire, ils "
+         "n'apparaissent pas dans le compte rendu et sont donc ajoutés ici aux charges de la période, au prorata des "
+         "jours.")
+RAPPEL = ("Le loyer est payé par le propriétaire : il réduit le bénéfice sur lequel la commission est calculée, mais "
+          "il n'est pas retenu sur la somme qui revient au propriétaire. Si le bénéfice corrigé est négatif, la "
+          "commission est nulle ; aucun report de déficit n'est appliqué (non prévu au contrat).")
+
+
+class PointIntrouvable(LookupError):
+    pass
+
+
+def _d(valeur) -> Decimal:
+    return Decimal(str(valeur)) if valeur is not None else Decimal(0)
+
+
+def _fr(jour: date) -> str:
+    return f"{jour:%d/%m/%Y}"
+
+
+def point(db: Session, statement_id: int) -> dict:
+    """Données d'un compte rendu : déclaré, correction (loyer de la période, détail par quittance), écarts."""
+    s = db.get(ConciergeStatement, statement_id)
+    if s is None:
+        raise PointIntrouvable("Compte rendu introuvable.")
+    ligne = next((x for x in regularisation(db)["lignes"] if x["statement_id"] == statement_id), None)
+    if ligne is None:
+        raise PointIntrouvable("Le contrat en vigueur pour cette période ne prévoit pas de déduire le loyer.")
+    controle = comptes_rendus.detail(db, s, avec_lignes=False)
+    lignes = sorted(s.lines, key=lambda x: x.position)
+    sejours = [(x.label_as_written, x.amount_as_written) for x in lignes if x.kind == "sejour"]
+    charges = [(x.label_as_written, x.amount_as_written) for x in lignes if x.kind == "charge"]
+    quittances = []
+    for e in sorted(_loyers(db), key=lambda e: (e.service_period_start or e.expense_date, e.id)):
+        part = _part(e, s.period_start, s.period_end)
+        if part > 0:
+            debut, fin = e.service_period_start or e.expense_date, e.service_period_end or e.expense_date
+            quittances.append({"libelle": e.label, "debut": debut, "fin": fin, "montant": e.amount_total,
+                               "part": part.quantize(Decimal(1))})
+    benefice, loyer = _d(ligne["benefice"]), _d(ligne["loyer"])
+    prise, recalculee = _d(ligne["commission_prise"]), _d(ligne["commission_recalculee"])
+    part_declaree = s.declared_owner_amount if s.declared_owner_amount is not None else benefice - prise
+    return {
+        "numero": s.number, "debut": s.period_start, "fin": s.period_end, "jours": (s.period_end - s.period_start).days,
+        "taux": s.commission_rate, "sejours": sejours, "charges": charges,
+        "ca": s.declared_revenue if s.declared_revenue is not None else controle.chiffre_affaires,
+        "total_charges": s.declared_expenses if s.declared_expenses is not None else controle.charges,
+        "benefice": benefice, "commission": prise, "part": part_declaree,
+        "loyer": loyer, "quittances": quittances, "benefice_corrige": benefice - loyer,
+        "commission_corrigee": recalculee, "ecart": prise - recalculee,
+        "part_corrigee": part_declaree + prise - recalculee,
+        "ecarts_calcul": [e.libelle for e in controle.ecarts],
+    }
+
+
+def _fcfa(valeur: Decimal | None, signe: bool = False) -> str:
+    if valeur is None:
+        return "-"
+    texte = f"{abs(valeur):,.0f}".replace(",", " ") + " FCFA"
+    if valeur < 0:
+        return "- " + texte
+    return ("+ " if signe and valeur > 0 else "") + texte
+
+
+def _styles():
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle("Cellule", parent=styles["BodyText"], fontSize=9, leading=11, spaceAfter=0))
+    styles.add(ParagraphStyle("Texte", parent=styles["BodyText"], fontSize=9.5, leading=12.5))
+    styles.add(ParagraphStyle("Note", parent=styles["Italic"], fontSize=8.5, leading=11))
+    styles["Title"].fontSize, styles["Title"].leading, styles["Title"].spaceAfter = 16, 20, 4
+    styles["Heading2"].fontSize, styles["Heading2"].spaceBefore, styles["Heading2"].spaceAfter = 12, 6, 4
+    return styles
+
+
+def _elements(p: dict, styles) -> list:
+    """Une page : déclaré, puis déclaré / corrigé / écart, puis le détail du loyer."""
+    texte = lambda t, style="Texte": Paragraph(_texte(t), styles[style])  # noqa: E731
+    para = lambda t: Paragraph(_texte(t), styles["Cellule"])  # noqa: E731
+    taux = f"{p['taux'] * 100:.0f} %"
+    grille = TableStyle([("FONTSIZE", (0, 0), (-1, -1), 9), ("GRID", (0, 0), (-1, -1), 0.3, colors.lightgrey),
+                         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eef2f0")),
+                         ("VALIGN", (0, 0), (-1, -1), "TOP"), ("ALIGN", (1, 0), (-1, -1), "RIGHT")])
+    elements = [texte(f"Compte rendu n°{p['numero']} : proposition de correction", "Title"),
+                texte(f"Période du {_fr(p['debut'])} au {_fr(p['fin'])} ({p['jours']} jours). Appartement de Zogbo."),
+                texte("1. Ce que vous avez déclaré", "Heading2")]
+    lignes = [["Séjours", "Montant"]] + [[para(nom), _fcfa(m)] for nom, m in p["sejours"]]
+    lignes += [[para("<b>Chiffre d'affaires</b>"), _fcfa(p["ca"])]]
+    lignes += [["Charges", ""]] + [[para(nom), _fcfa(m)] for nom, m in p["charges"]]
+    lignes += [[para("<b>Total des charges</b>"), _fcfa(p["total_charges"])],
+               [para("<b>Bénéfice (Total 1)</b>"), _fcfa(p["benefice"])],
+               [para(f"<b>Commission ({taux})</b>"), _fcfa(p["commission"])],
+               [para("<b>Part du propriétaire (Total 2)</b>"), _fcfa(p["part"])]]
+    titre_charges = len(p["sejours"]) + 2  # ligne « Charges » du tableau
+    style_declare = TableStyle([*grille.getCommands(),
+                                ("BACKGROUND", (0, titre_charges), (-1, titre_charges), colors.HexColor("#eef2f0"))])
+    elements += [Table(lignes, colWidths=[120 * mm, 50 * mm], style=style_declare)]
+
+    elements += [texte("2. Correction proposée : loyer intégré, commission recalculée", "Heading2"),
+                 texte(MOTIF), Spacer(1, 2 * mm)]
+    comparaison = [
+        ["", "Déclaré", "Corrigé", "Écart"],
+        [para("Chiffre d'affaires"), _fcfa(p["ca"]), _fcfa(p["ca"]), "-"],
+        [para("Charges déclarées"), _fcfa(p["total_charges"]), _fcfa(p["total_charges"]), "-"],
+        [para(f"Loyer et charges locatives de la période ({p['jours']} jours)"), "0 FCFA", _fcfa(p["loyer"]),
+         _fcfa(p["loyer"], True)],
+        [para("<b>Bénéfice servant au calcul de la commission</b>"), _fcfa(p["benefice"]), _fcfa(p["benefice_corrige"]),
+         _fcfa(p["benefice_corrige"] - p["benefice"], True)],
+        [para(f"<b>Commission ({taux})</b>"), _fcfa(p["commission"]), _fcfa(p["commission_corrigee"]),
+         _fcfa(p["commission_corrigee"] - p["commission"], True)],
+        [para("<b>Part revenant au propriétaire</b>"), _fcfa(p["part"]), _fcfa(p["part_corrigee"]),
+         _fcfa(p["part_corrigee"] - p["part"], True)],
+    ]
+    elements += [Table(comparaison, colWidths=[76 * mm, 32 * mm, 32 * mm, 30 * mm], style=TableStyle([
+        *grille.getCommands(), ("BACKGROUND", (0, 6), (-1, 6), colors.HexColor("#fff7e0"))])), Spacer(1, 2 * mm),
+        texte(f"Commission à régulariser pour cette période : <b>{_fcfa(p['ecart'])}</b>."), Spacer(1, 2 * mm)]
+
+    detail = [["Quittance (payée par le propriétaire)", "Période couverte", "Montant", "Part de la période"]]
+    detail += [[para(q["libelle"]), f"{_fr(q['debut'])} - {_fr(q['fin'])}", _fcfa(q["montant"]), _fcfa(q["part"])]
+               for q in p["quittances"]]
+    detail += [[para("<b>Total pour la période</b>"), "", "", _fcfa(p["loyer"])]]
+    elements += [KeepTogether([texte("<b>Détail du loyer de la période</b>"),
+                               Table(detail, colWidths=[62 * mm, 44 * mm, 32 * mm, 32 * mm], style=grille)]),
+                 Spacer(1, 2 * mm), texte(RAPPEL, "Note")]
+    if p["ecarts_calcul"]:
+        elements.append(texte("Par ailleurs, le recalcul des totaux de votre compte rendu diffère sur : "
+                              + ", ".join(p["ecarts_calcul"]) + ".", "Note"))
+    return elements
+
+
+def _document(titre: str) -> tuple[io.BytesIO, SimpleDocTemplate]:
+    tampon = io.BytesIO()
+    return tampon, SimpleDocTemplate(tampon, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm,
+                                     bottomMargin=16 * mm, title=_texte(titre), author="Propriétaire - Mon Airbnb")
+
+
+def pdf_point(db: Session, statement_id: int) -> tuple[bytes, int]:
+    p = point(db, statement_id)
+    tampon, doc = _document(f"Compte rendu n°{p['numero']} - proposition de correction")
+    doc.build(_elements(p, _styles()))
+    return tampon.getvalue(), p["numero"]
+
+
+def pdf_tous(db: Session) -> bytes:
+    """Récapitulatif de tous les comptes rendus, puis une page par compte rendu."""
+    styles = _styles()
+    para = lambda texte, style="Texte": Paragraph(_texte(texte), styles[style])  # noqa: E731
+    points = [point(db, s.id) for s in db.scalars(select(ConciergeStatement).order_by(ConciergeStatement.number))
+              if any(x["statement_id"] == s.id for x in regularisation(db)["lignes"])]
+    if not points:
+        raise PointIntrouvable("Aucun compte rendu concerné par la déduction du loyer.")
+    recap = [["N°", "Période", "Commission déclarée", "Commission corrigée", "À régulariser"]]
+    recap += [[str(p["numero"]), f"{_fr(p['debut'])} - {_fr(p['fin'])}", _fcfa(p["commission"]),
+               _fcfa(p["commission_corrigee"]), _fcfa(p["ecart"])] for p in points]
+    total = sum((p["ecart"] for p in points), Decimal(0))
+    recap += [["", para("<b>Total</b>"), _fcfa(sum((p["commission"] for p in points), Decimal(0))),
+               _fcfa(sum((p["commission_corrigee"] for p in points), Decimal(0))), _fcfa(total)]]
+    parts = sum((p["part"] for p in points), Decimal(0))
+    elements = [para("Comptes rendus : proposition de correction de la commission", "Title"),
+                para(f"Appartement de Zogbo. Comptes rendus n°{points[0]['numero']} à n°{points[-1]['numero']}."),
+                Spacer(1, 3 * mm), para(MOTIF), Spacer(1, 3 * mm),
+                Table(recap, colWidths=[12 * mm, 50 * mm, 38 * mm, 38 * mm, 32 * mm], style=TableStyle([
+                    ("FONTSIZE", (0, 0), (-1, -1), 9), ("GRID", (0, 0), (-1, -1), 0.3, colors.lightgrey),
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eef2f0")), ("ALIGN", (2, 0), (-1, -1), "RIGHT"),
+                    ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#fff7e0"))])),
+                Spacer(1, 4 * mm),
+                para(f"Parts déclarées revenant au propriétaire : <b>{_fcfa(parts)}</b>. Après régularisation de la "
+                     f"commission : <b>{_fcfa(parts + total)}</b>, avant déduction des versements déjà effectués."),
+                Spacer(1, 2 * mm), para(RAPPEL, "Note"),
+                para("Le détail de chaque compte rendu suit, une page par compte rendu.", "Note")]
+    for p in points:
+        elements += [PageBreak(), *_elements(p, styles)]
+    tampon, doc = _document("Comptes rendus - proposition de correction de la commission")
+    doc.build(elements)
+    return tampon.getvalue()

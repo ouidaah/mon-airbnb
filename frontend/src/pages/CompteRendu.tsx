@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 
+import BoutonsPdf from "../components/BoutonsPdf";
 import { Etat, Fiabilite, Montant } from "../components/ui";
 import { formaterDate } from "../lib/format";
 import type { CompteRendu as CR } from "../lib/types";
@@ -16,6 +17,15 @@ export default function CompteRendu() {
           <p><Link to="/comptes-rendus">← Comptes rendus</Link></p>
           <h1>Compte rendu n°{c.number}</h1>
           <p className="discret">Période du {formaterDate(c.period_start)} au {formaterDate(c.period_end)}</p>
+          <section className="carte" aria-label="Correction à adresser à la conciergerie">
+            <h2>Pour la conciergerie</h2>
+            <p className="discret">
+              Un PDF qui reprend ce compte rendu tel que déclaré, puis la correction proposée : loyer et charges locatives
+              de la période ajoutés aux charges, commission recalculée, part du propriétaire avant et après.
+            </p>
+            <BoutonsPdf url={`/api/comptes-rendus/${c.id}/correction.pdf`} nom={`compte-rendu-${c.number}-correction.pdf`}
+              libelle="PDF déclaré / corrigé" />
+          </section>
 
           {c.ecarts.length > 0 && (
             <section className="carte carte-alerte">

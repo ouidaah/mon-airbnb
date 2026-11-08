@@ -13,7 +13,7 @@ from sqlalchemy import select
 from app.api.deps import Contexte, contexte
 from app.models import Anomaly
 from app.schemas import Montant, Taux
-from app.services import anomalies, contrat, points, rapports
+from app.services import anomalies, contrat, points, points_corriges, rapports
 from app.services.audit import instantane, journaliser
 from app.services.regularisation import regularisation
 
@@ -133,6 +133,34 @@ def nouvelle_version(donnees: Conditions, ctx: Contexte = Depends(contexte)):
 @router.get("/conciergerie/regularisation")
 def lire_regularisation(ctx: Contexte = Depends(contexte)):
     return regularisation(ctx.db)
+
+
+def _pdf(contenu: bytes, nom: str) -> Response:
+    return Response(contenu, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="{nom}"', "Cache-Control": "no-store"})
+
+
+@router.get("/comptes-rendus/{cr_id}/correction.pdf")
+def pdf_correction(cr_id: int, ctx: Contexte = Depends(contexte)):
+    """Déclaré / corrigé (loyer intégré, commission recalculée), à adresser à la conciergerie."""
+    try:
+        contenu, numero = points_corriges.pdf_point(ctx.db, cr_id)
+    except points_corriges.PointIntrouvable as erreur:
+        raise HTTPException(404, str(erreur)) from None
+    journaliser(ctx.db, "correction_telechargee", **ctx.journal(), entity_type="concierge_statement", entity_id=cr_id)
+    ctx.db.commit()
+    return _pdf(contenu, f"compte-rendu-{numero}-correction.pdf")
+
+
+@router.get("/conciergerie/corrections.pdf")
+def pdf_corrections(ctx: Contexte = Depends(contexte)):
+    try:
+        contenu = points_corriges.pdf_tous(ctx.db)
+    except points_corriges.PointIntrouvable as erreur:
+        raise HTTPException(404, str(erreur)) from None
+    journaliser(ctx.db, "corrections_telechargees", **ctx.journal(), entity_type="concierge_statement")
+    ctx.db.commit()
+    return _pdf(contenu, "comptes-rendus-corrections.pdf")
 
 
 # --- Rapport mensuel ---

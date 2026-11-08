@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import BoutonsPdf from "../components/BoutonsPdf";
 import { Badge, Etat, Montant } from "../components/ui";
 import { formaterDate } from "../lib/format";
 import { useApi } from "../lib/useApi";
@@ -28,7 +29,7 @@ export default function Regularisation() {
   const { donnees: r, erreur, chargement, recharger } = useApi<Regularisation>("/api/conciergerie/regularisation");
   return (
     <>
-      <p><Link to="/">← Accueil</Link></p>
+      <p><Link to="/argent">← Argent</Link></p>
       <h1>Régularisation de la commission</h1>
       <p className="discret">
         Le loyer et les charges locatives sont des charges de l'appartement (article 5 du contrat). Déduits du bénéfice
@@ -48,6 +49,8 @@ export default function Regularisation() {
                 <dt>Loyer et charges imputés</dt><dd><Montant valeur={r.totaux.loyer} /></dd>
               </dl>
               <p className="discret">{r.methode}</p>
+              <BoutonsPdf url="/api/conciergerie/corrections.pdf" nom="comptes-rendus-corrections.pdf"
+                libelle="PDF de tous les comptes rendus" />
               <p className="discret">
                 Variante avec report des déficits (non prévue au contrat) : <Montant valeur={r.totaux.ecart_avec_report} />.
                 Loyer tombant hors des périodes des comptes rendus, non imputé : <Montant valeur={r.loyer_hors_periodes} />.
@@ -68,6 +71,8 @@ export default function Regularisation() {
                   </dl>
                   {l.apres_loyer.startsWith("-") && <Badge ton="attention">Période déficitaire après loyer</Badge>}
                   <p>Écart : <strong><Montant valeur={l.ecart} /></strong></p>
+                  <BoutonsPdf url={`/api/comptes-rendus/${l.statement_id}/correction.pdf`}
+                    nom={`compte-rendu-${l.numero}-correction.pdf`} libelle={`PDF du n°${l.numero}`} />
                 </li>
               ))}
             </ul>

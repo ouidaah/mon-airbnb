@@ -312,13 +312,51 @@ def solde(db: Session) -> SoldeOut:
         plus_ancienne_part_non_versee=plus_ancienne)
 
 
-def importer_historique(db: Session, contenu_json: str) -> list[str]:
-    """Reprise des comptes rendus au format de tests/data/comptes_rendus_kevin_group.json. Idempotent."""
+CHAMPS_VERSION = {"period_start": "debut", "period_end": "fin", "declared_cumulative_revenue": "ca_cumule",
+                  "declared_cumulative_profit": "benefice_cumule", "declared_remaining": "reste_a_amortir"}
+
+
+def appliquer_version(db: Session, cr: ConciergeStatement, c: dict) -> str | None:
+    """Nouvelle version d'un compte rendu déjà saisi (la conciergerie renvoie ses comptes rendus corrigés) : période
+    et lignes de cumul. Les séjours, charges et totaux de la période ne changent pas par ce chemin : s'ils
+    différaient, la mise à jour est refusée. Les dates des dépenses issues du compte rendu suivent la période."""
+    d = c["declare"]
+    for cle, attendu in (("benefice", cr.declared_profit), ("commission", cr.declared_commission),
+                         ("part", cr.declared_owner_amount)):
+        if attendu is not None and Decimal(d[cle]) != attendu:
+            raise ValueError(f"Compte rendu n°{cr.number} : {cle} différent ({d[cle]} au lieu de {attendu}) ; "
+                             "une nouvelle saisie est nécessaire.")
+    nouveau = {"debut": date.fromisoformat(c["periode"][0]), "fin": date.fromisoformat(c["periode"][1]),
+               "ca_cumule": Decimal(d["ca_cumule"]), "benefice_cumule": Decimal(d["benefice_cumule"]),
+               "reste_a_amortir": Decimal(d["reste_a_amortir"])}
+    avant = {champ: getattr(cr, champ) for champ in CHAMPS_VERSION}
+    changes = {champ: nouveau[cle] for champ, cle in CHAMPS_VERSION.items() if avant[champ] != nouveau[cle]}
+    if not changes:
+        return None
+    for champ, valeur in changes.items():
+        setattr(cr, champ, valeur)
+    if "period_start" in changes or "period_end" in changes:
+        issues = select(Expense).where(Expense.statement_id == cr.id, Expense.origin == "compte_rendu")
+        for depense in db.scalars(issues):
+            depense.expense_date = depense.payment_date = cr.period_end
+            depense.service_period_start, depense.service_period_end = cr.period_start, _fin_incluse(cr)
+            depense.version += 1
+    journaliser(db, "compte_rendu_nouvelle_version", entite=cr,
+                avant={k: str(avant[k]) for k in changes}, apres={k: str(v) for k, v in changes.items()})
+    return ", ".join(f"{k} {avant[k]} → {v}" for k, v in changes.items())
+
+
+def importer_historique(db: Session, contenu_json: str, mettre_a_jour: bool = False) -> list[str]:
+    """Reprise des comptes rendus au format de tests/data/comptes_rendus_kevin_group.json. Idempotent.
+    `mettre_a_jour` : un compte rendu déjà présent reçoit la période et les cumuls de la nouvelle version."""
     donnees = json.loads(contenu_json)
     messages = []
     for c in donnees["comptes_rendus"]:
-        if db.scalar(select(ConciergeStatement.id).where(ConciergeStatement.number == c["numero"])):
-            messages.append(f"Compte rendu n°{c['numero']} : déjà présent, ignoré")
+        existant = db.scalar(select(ConciergeStatement).where(ConciergeStatement.number == c["numero"]))
+        if existant:
+            changement = appliquer_version(db, existant, c) if mettre_a_jour else None
+            messages.append(f"Compte rendu n°{c['numero']} : "
+                            + (f"mis à jour ({changement})" if changement else "déjà présent, inchangé"))
             continue
         sejours = []
         for s in c["sejours"]:

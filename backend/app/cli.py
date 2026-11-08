@@ -7,7 +7,7 @@
     docker compose exec api python -m app.cli revoquer-lecteur --username cabinet-x
     docker compose exec api python -m app.cli lister-comptes
     docker compose exec api python -m app.cli verifier-justificatifs [--corbeille]
-    docker compose exec api python -m app.cli importer-comptes-rendus /chemin/fichier.json
+    docker compose exec -T api python -m app.cli importer-comptes-rendus - [--mettre-a-jour] < fichier.json
     docker compose exec api python -m app.cli importer-depenses /chemin/reprise.json /chemin/justificatifs
     docker compose exec api python -m app.cli synchroniser-calendrier      (lancé chaque matin par cron)
     docker compose exec api python -m app.cli relancer-compte-rendu [--essai]   (cron quotidien)
@@ -202,14 +202,19 @@ def verifier_justificatifs(corbeille: bool) -> int:
     return 1 if manquants else 0
 
 
-def importer_comptes_rendus(chemin: str) -> int:
+def importer_comptes_rendus(chemin: str, mettre_a_jour: bool = False) -> int:
     from sqlalchemy.orm import Session
 
     from app.services.comptes_rendus import importer_historique
 
+    contenu = sys.stdin.read() if chemin == "-" else Path(chemin).read_text("utf-8")  # « - » : entrée standard
     with Session(get_engine()) as db:
-        resultat = importer_historique(db, Path(chemin).read_text("utf-8"))
-        db.commit()
+        try:
+            resultat = importer_historique(db, contenu, mettre_a_jour)
+        except ValueError as erreur:
+            print(erreur, file=sys.stderr)
+            return 1
+        db.commit()  # tout ou rien
     for ligne in resultat:
         print(ligne)
     return 0
@@ -393,7 +398,9 @@ def main(argv: list[str] | None = None) -> int:
     ver = commandes.add_parser("verifier-justificatifs", help="fichiers orphelins ou manquants du stockage")
     ver.add_argument("--corbeille", action="store_true", help="déplacer les orphelins dans documents/corbeille")
     imp = commandes.add_parser("importer-comptes-rendus", help="reprendre l'historique des comptes rendus (JSON)")
-    imp.add_argument("chemin")
+    imp.add_argument("chemin", help="fichier JSON, ou « - » pour l'entrée standard")
+    imp.add_argument("--mettre-a-jour", action="store_true",
+                     help="appliquer la nouvelle version (période, cumuls) des comptes rendus déjà présents")
     dep = commandes.add_parser("importer-depenses", help="reprendre un lot de dépenses avec justificatifs (JSON)")
     dep.add_argument("chemin")
     dep.add_argument("dossier", help="dossier contenant les justificatifs cités dans le JSON")
@@ -440,7 +447,7 @@ def main(argv: list[str] | None = None) -> int:
         return synchroniser_calendrier()
     if args.commande == "importer-depenses":
         return importer_depenses(args.chemin, args.dossier)
-    return importer_comptes_rendus(args.chemin)
+    return importer_comptes_rendus(args.chemin, args.mettre_a_jour)
 
 
 if __name__ == "__main__":
