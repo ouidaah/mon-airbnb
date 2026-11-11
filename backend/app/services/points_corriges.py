@@ -87,14 +87,14 @@ def point(db: Session, statement_id: int) -> dict:
     lignes = sorted(s.lines, key=lambda x: x.position)
     sejours = [(x.label_as_written, x.amount_as_written) for x in lignes if x.kind == "sejour"]
     charges = [(x.label_as_written, x.amount_as_written) for x in lignes if x.kind == "charge"]
-    quittances, debut = [], debut_loyer(conditions, s)
+    quittances, a_partir = [], debut_loyer(conditions, s)
     for e in sorted(_loyers(db), key=lambda e: (e.service_period_start or e.expense_date, e.id)):
-        part = _part(e, debut, s.period_end)
+        part = _part(e, a_partir, s.period_end)
         if part > 0:
             debut, fin = e.service_period_start or e.expense_date, e.service_period_end or e.expense_date
             quittances.append({"libelle": e.label, "debut": debut, "fin": fin, "montant": e.amount_total,
                                "mensuel": mensuel(e).quantize(Decimal(1)),
-                               "jours": jours_couverts(e, debut, s.period_end),
+                               "jours": jours_couverts(e, a_partir, s.period_end),
                                "part": part.quantize(Decimal(1))})
     benefice, loyer = _d(ligne["benefice"]), _d(ligne["loyer"])
     prise, recalculee = _d(ligne["commission_prise"]), _d(ligne["commission_recalculee"])
@@ -106,7 +106,7 @@ def point(db: Session, statement_id: int) -> dict:
         "total_charges": s.declared_expenses if s.declared_expenses is not None else controle.charges,
         "benefice": benefice, "commission": prise, "part": part_declaree,
         "loyer": loyer, "quittances": quittances,
-        "loyer_a_partir_du": conditions.rent_counted_from if debut > s.period_start else None,
+        "loyer_a_partir_du": conditions.rent_counted_from if a_partir > s.period_start else None,
         "investissement": conditions.investment_value, "benefice_corrige": benefice - loyer,
         "commission_corrigee": recalculee, "ecart": prise - recalculee,
         "part_corrigee": part_declaree + prise - recalculee,
