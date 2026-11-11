@@ -27,7 +27,7 @@ from app.models import ConciergeStatement, Payout
 from app.services import comptes_rendus
 from app.services.contrat import conditions_applicables
 from app.services.rapports import _texte
-from app.services.regularisation import _loyers, _part, jours_couverts, mensuel, regularisation
+from app.services.regularisation import _loyers, _part, debut_loyer, jours_couverts, mensuel, regularisation
 
 MOTIF = ("Article 5 du contrat : toutes les charges de l'appartement, fixes et variables, entrent dans le calcul du "
          "bénéfice. Le loyer et les charges locatives en font partie ; payés directement par le propriétaire, ils "
@@ -83,17 +83,18 @@ def point(db: Session, statement_id: int) -> dict:
     if ligne is None:
         raise PointIntrouvable("Le contrat en vigueur pour cette période ne prévoit pas de déduire le loyer.")
     controle = comptes_rendus.detail(db, s, avec_lignes=False)
+    conditions = conditions_applicables(db, s.period_start)
     lignes = sorted(s.lines, key=lambda x: x.position)
     sejours = [(x.label_as_written, x.amount_as_written) for x in lignes if x.kind == "sejour"]
     charges = [(x.label_as_written, x.amount_as_written) for x in lignes if x.kind == "charge"]
-    quittances = []
+    quittances, debut = [], debut_loyer(conditions, s)
     for e in sorted(_loyers(db), key=lambda e: (e.service_period_start or e.expense_date, e.id)):
-        part = _part(e, s.period_start, s.period_end)
+        part = _part(e, debut, s.period_end)
         if part > 0:
             debut, fin = e.service_period_start or e.expense_date, e.service_period_end or e.expense_date
             quittances.append({"libelle": e.label, "debut": debut, "fin": fin, "montant": e.amount_total,
                                "mensuel": mensuel(e).quantize(Decimal(1)),
-                               "jours": jours_couverts(e, s.period_start, s.period_end),
+                               "jours": jours_couverts(e, debut, s.period_end),
                                "part": part.quantize(Decimal(1))})
     benefice, loyer = _d(ligne["benefice"]), _d(ligne["loyer"])
     prise, recalculee = _d(ligne["commission_prise"]), _d(ligne["commission_recalculee"])
@@ -104,7 +105,9 @@ def point(db: Session, statement_id: int) -> dict:
         "ca": s.declared_revenue if s.declared_revenue is not None else controle.chiffre_affaires,
         "total_charges": s.declared_expenses if s.declared_expenses is not None else controle.charges,
         "benefice": benefice, "commission": prise, "part": part_declaree,
-        "loyer": loyer, "quittances": quittances, "benefice_corrige": benefice - loyer,
+        "loyer": loyer, "quittances": quittances,
+        "loyer_a_partir_du": conditions.rent_counted_from if debut > s.period_start else None,
+        "investissement": conditions.investment_value, "benefice_corrige": benefice - loyer,
         "commission_corrigee": recalculee, "ecart": prise - recalculee,
         "part_corrigee": part_declaree + prise - recalculee,
         "ecarts_calcul": [e.libelle for e in controle.ecarts],
@@ -165,6 +168,11 @@ def _elements(p: dict, styles) -> list:
 
     elements += [texte("2. Correction proposée : loyer intégré, commission recalculée", "Heading2"),
                  texte(MOTIF), Spacer(1, 2 * mm)]
+    if p["loyer_a_partir_du"]:
+        elements += [texte(f"Comme convenu, le loyer antérieur au {_fr(p['loyer_a_partir_du'])} fait partie de "
+                           f"l'investissement de départ ({_fcfa(p['investissement'])}) : il n'est pas déduit ici, "
+                           f"seul le loyer à partir du {_fr(p['loyer_a_partir_du'])} l'est.", "Note"),
+                     Spacer(1, 2 * mm)]
     comparaison = [
         ["", "Déclaré", "Corrigé", "Écart"],
         [para("Chiffre d'affaires"), _fcfa(p["ca"]), _fcfa(p["ca"]), "-"],

@@ -2,7 +2,8 @@
 
 Pour chaque compte rendu, le loyer et les charges locatives des jours de sa période sont déduits du bénéfice déclaré :
 le loyer se compte au mois (montant de la quittance divisé par le nombre de mois qu'elle couvre), un mois comptant
-30 jours, comme le propriétaire le paie et l'explique à la conciergerie ; la commission est recalculée au taux du
+30 jours, comme le propriétaire le paie et l'explique à la conciergerie. Le loyer antérieur à la date fixée au contrat
+(rent_counted_from) fait partie de l'investissement et n'est pas déduit. La commission est recalculée au taux du
 contrat, arrondie à l'unité inférieure comme le fait la conciergerie, et nulle si le bénéfice devient négatif. Le
 report des déficits n'étant pas prévu au contrat, il n'est pas appliqué : la variante avec report est seulement
 affichée.
@@ -48,6 +49,11 @@ def _part(e: Expense, debut: date, fin: date) -> Decimal:
     return mensuel(e) * jours_couverts(e, debut, fin) / 30
 
 
+def debut_loyer(conditions, s: ConciergeStatement) -> date:
+    """Premier jour de la période dont le loyer est déduit : avant rent_counted_from, il est dans l'investissement."""
+    return max(s.period_start, conditions.rent_counted_from or s.period_start)
+
+
 def regularisation(db: Session) -> dict:
     loyers = _loyers(db)
     lignes, report = [], Decimal(0)
@@ -65,24 +71,28 @@ def regularisation(db: Session) -> dict:
                 s.commission_rate).benefice
         prise = s.declared_commission if s.declared_commission is not None else \
             (max(benefice, Decimal(0)) * s.commission_rate).quantize(Decimal(1), ROUND_FLOOR)
-        loyer = sum((_part(e, s.period_start, s.period_end) for e in loyers), Decimal(0)).quantize(
-            Decimal(1), ROUND_HALF_UP)
+        debut = debut_loyer(conditions, s)
+        loyer = sum((_part(e, debut, s.period_end) for e in loyers), Decimal(0)).quantize(Decimal(1), ROUND_HALF_UP)
         apres = benefice - loyer
         recalculee = (max(apres, Decimal(0)) * s.commission_rate).quantize(Decimal(1), ROUND_FLOOR)
         base_report = apres + report
         avec_report = (max(base_report, Decimal(0)) * s.commission_rate).quantize(Decimal(1), ROUND_FLOOR)
         report = min(base_report, Decimal(0))
         ligne = {"numero": s.number, "statement_id": s.id, "periode_debut": s.period_start.isoformat(),
-                 "periode_fin": s.period_end.isoformat(), "taux": str(s.commission_rate), "benefice": benefice,
+                 "periode_fin": s.period_end.isoformat(),
+                 "loyer_debut": min(debut, s.period_end).isoformat(), "taux": str(s.commission_rate),
+                 "benefice": benefice,
                  "loyer": loyer, "apres_loyer": apres, "commission_prise": prise,
                  "commission_recalculee": recalculee, "ecart": prise - recalculee,
                  "commission_avec_report": avec_report}
         for cle in totaux:
             totaux[cle] += ligne[cle]
         lignes.append(ligne)
-    periodes = [(date.fromisoformat(ligne["periode_debut"]), date.fromisoformat(ligne["periode_fin"]))
+    periodes = [(date.fromisoformat(ligne["loyer_debut"]), date.fromisoformat(ligne["periode_fin"]))
                 for ligne in lignes]
-    hors = sum((e.amount_total - sum((_part(e, d, f) for d, f in periodes), Decimal(0)) for e in loyers), Decimal(0))
+    borne = periodes[0][0] if periodes else date.min  # le loyer antérieur fait partie de l'investissement
+    hors = sum((mensuel(e) * (jours_couverts(e, borne, date.max) - sum(jours_couverts(e, d, f) for d, f in periodes))
+                / 30 for e in loyers), Decimal(0))
     en_texte = lambda valeurs: {k: str(v) if isinstance(v, Decimal) else v for k, v in valeurs.items()}  # noqa: E731
     return {
         "applicable": bool(lignes),

@@ -19,6 +19,7 @@ type Version = {
   approval_threshold: string | null;
   cleaning_fee_per_stay: string | null;
   rent_deducted: boolean;
+  rent_counted_from: string | null;
   change_reason: string;
 };
 type Contrat = { titre: string; signe_le: string | null; notes: string | null; versions: Version[] } | null;
@@ -52,7 +53,7 @@ export default function Contrat() {
   const { donnees: c, erreur, chargement, recharger } = useApi<Contrat>("/api/contrat");
   const actuelle = c?.versions[0];
   const [ouvert, setOuvert] = useState(false);
-  const [f, setF] = useState({ effective_from: "", taux: "", delai: "", investissement: "", seuil: "", menage: "", motif: "" });
+  const [f, setF] = useState({ effective_from: "", taux: "", delai: "", investissement: "", seuil: "", menage: "", loyerDepuis: "", motif: "" });
   const [loyerDeduit, setLoyerDeduit] = useState(true);
   const [erreurForm, setErreurForm] = useState<string | null>(null);
   const maj = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -69,7 +70,8 @@ export default function Contrat() {
           effective_from: f.effective_from, commission_rate: taux,
           commission_base: actuelle?.commission_base ?? "benefice_periode", report_delay_days: Number(f.delai),
           investment_value: montantOuNull(f.investissement), approval_threshold: montantOuNull(f.seuil),
-          cleaning_fee_per_stay: montantOuNull(f.menage), rent_deducted: loyerDeduit, change_reason: f.motif,
+          cleaning_fee_per_stay: montantOuNull(f.menage), rent_deducted: loyerDeduit,
+          rent_counted_from: loyerDeduit && f.loyerDepuis ? f.loyerDepuis : null, change_reason: f.motif,
         },
       });
       setOuvert(false);
@@ -83,7 +85,8 @@ export default function Contrat() {
   const ouvrir = () => {
     if (actuelle) {
       setF({ effective_from: "", taux: pourcent(actuelle.commission_rate), delai: String(actuelle.report_delay_days),
-        investissement: actuelle.investment_value ?? "", seuil: actuelle.approval_threshold ?? "", menage: actuelle.cleaning_fee_per_stay ?? "", motif: "" });
+        investissement: actuelle.investment_value ?? "", seuil: actuelle.approval_threshold ?? "", menage: actuelle.cleaning_fee_per_stay ?? "",
+        loyerDepuis: actuelle.rent_counted_from ?? "", motif: "" });
       setLoyerDeduit(actuelle.rent_deducted);
     }
     setOuvert(true);
@@ -102,7 +105,7 @@ export default function Contrat() {
               <dl className="details details-empilees">
                 <dt>Commission</dt><dd>{pourcent(actuelle.commission_rate)} % du {BASES[actuelle.commission_base]}</dd>
                 <dt>Délai du compte rendu</dt><dd>{actuelle.report_delay_days} jours après la fin de la période</dd>
-                <dt>Loyer déduit du bénéfice</dt><dd>{actuelle.rent_deducted ? <>oui — <Link to="/regularisation">voir la régularisation</Link></> : "non"}</dd>
+                <dt>Loyer déduit du bénéfice</dt><dd>{actuelle.rent_deducted ? <>oui{actuelle.rent_counted_from && <>, à partir du {formaterDate(actuelle.rent_counted_from)} (avant : dans l'investissement)</>} — <Link to="/regularisation">voir la régularisation</Link></> : "non"}</dd>
                 <dt>Valeur de l'investissement</dt><dd><Montant valeur={actuelle.investment_value} /></dd>
                 <dt>Seuil d'accord préalable</dt><dd>{actuelle.approval_threshold ? <Montant valeur={actuelle.approval_threshold} /> : "non convenu"}</dd>
                 <dt>Tarif du ménage par séjour</dt><dd>{actuelle.cleaning_fee_per_stay ? <Montant valeur={actuelle.cleaning_fee_per_stay} /> : "non convenu"}</dd>
@@ -121,6 +124,7 @@ export default function Contrat() {
                 <Champ libelle="Seuil d'accord préalable (FCFA)" aide="Vide si non convenu"><input inputMode="numeric" value={f.seuil} onChange={maj("seuil")} /></Champ>
                 <Champ libelle="Tarif du ménage par séjour (FCFA)" aide="Vide si non convenu"><input inputMode="numeric" value={f.menage} onChange={maj("menage")} /></Champ>
                 <label className="case pleine-largeur"><input type="checkbox" checked={loyerDeduit} onChange={(e) => setLoyerDeduit(e.target.checked)} /> Loyer et charges locatives déduits du bénéfice</label>
+                {loyerDeduit && <Champ libelle="Loyer déduit à partir du" aide="Vide : dès le début ; avant cette date, le loyer fait partie de l'investissement"><input type="date" value={f.loyerDepuis} onChange={maj("loyerDepuis")} /></Champ>}
                 <Champ libelle="Motif (ex. avenant du …)"><input value={f.motif} onChange={maj("motif")} required minLength={3} /></Champ>
                 <Erreur message={erreurForm} />
                 <button type="submit">Enregistrer l'avenant</button>

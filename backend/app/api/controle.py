@@ -120,6 +120,7 @@ class Conditions(BaseModel):
     cleaning_fee_per_stay: Montant | None = None
     tolerance_amount: Montant = Decimal(1)
     rent_deducted: bool = True
+    rent_counted_from: date | None = None
     change_reason: Annotated[str, Field(min_length=3, max_length=1000)]
 
 

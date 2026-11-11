@@ -6,7 +6,7 @@ from decimal import Decimal as D
 from pathlib import Path
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.models import AuditLog, ConciergeStatement, Expense
@@ -33,6 +33,24 @@ def test_chiffres_identiques_a_la_regularisation(connecte, db_vide):
     assert sum(p["ecart"] for p in points) == D(595882)
     assert sum(p["part_corrigee"] for p in points) == D(3817040)  # solde après régularisation, avant versements
     assert {p["numero"] for p in points if p["commission_corrigee"] == 0} == {2, 5, 6, 8}  # périodes déficitaires
+
+
+def test_loyer_d_octobre_dans_l_investissement(connecte, db_vide):
+    """Accord du 11/11/2026 : loyer compté à partir du 05/11/2025, le loyer d'octobre rejoint l'investissement."""
+    _preparer(db_vide)
+    with db_vide.begin() as c:
+        c.execute(text("UPDATE contract_terms SET rent_counted_from = DATE '2025-11-05', investment_value = 10944630"))
+    r = connecte.get("/api/conciergerie/regularisation").json()
+    lignes = {ligne["numero"]: ligne for ligne in r["lignes"]}
+    assert [D(lignes[n]["loyer"]) for n in (1, 2, 3)] == [D(0), D(337500), D(405000)]
+    assert D(lignes[1]["ecart"]) == 0 and D(r["totaux"]["ecart"]) == D(595882 - 67500)
+    assert D(r["loyer_hors_periodes"]) == D(630000)  # le loyer d'octobre n'est pas « hors périodes » : il est investi
+    with Session(db_vide) as db:
+        p = points_corriges.point(db, lignes[1]["statement_id"])
+    assert p["loyer_a_partir_du"] == date(2025, 11, 5) and p["quittances"] == []
+    assert p["commission_corrigee"] == p["commission"]
+    assert p["amortissement"]["valeur"] == D(10944630)
+    assert connecte.get(f"/api/comptes-rendus/{lignes[1]['statement_id']}/correction.pdf").status_code == 200
 
 
 def test_pdf_par_compte_rendu_et_recapitulatif(connecte, db_vide):
