@@ -58,15 +58,18 @@ def test_lien_secret_jamais_expose(connecte, db_vide, flux):
 
 
 def test_synchronisation_idempotente_et_retraits(connecte, db_vide, flux):
+    # Le blocage doit rester à venir quelle que soit la date d'exécution : on le recule d'un an
+    avenir = ICS.replace("20261120", "20271120").replace("20261125", "20271125")
+    flux["ics"] = avenir
     assert connecte.put("/api/calendrier/lien", json={"url": LIEN}).json()["synchronisation"] == "en_cours"
     premiere = _derniere(connecte)
     assert premiere["status"] == "ok" and "3 nouveau(x)" in premiere["message"]
     assert premiere["origine"] == "enregistrement"
     assert "0 nouveau(x), 0 modifié(s), 0 retiré(s)" in _synchroniser(connecte)["message"]
     # La réservation est décalée d'un jour, le 2e blocage disparaît (dates futures : retiré, pas effacé)
-    flux["ics"] = ICS.replace("DTEND;VALUE=DATE:20261108", "DTEND;VALUE=DATE:20261109").replace(
-        "UID:1418fb94e984-0003@airbnb.com", "UID:remplace@airbnb.com").replace("20261120", "20261220").replace(
-        "20261125", "20261222")
+    flux["ics"] = avenir.replace("DTEND;VALUE=DATE:20261108", "DTEND;VALUE=DATE:20261109").replace(
+        "UID:1418fb94e984-0003@airbnb.com", "UID:remplace@airbnb.com").replace("20271120", "20271220").replace(
+        "20271125", "20271222")
     assert "1 nouveau(x), 1 modifié(s), 1 retiré(s)" in _synchroniser(connecte)["message"]
     with db_vide.connect() as c:
         assert c.execute(text("SELECT count(*), count(removed_at) FROM airbnb_calendar_event")).one() == (4, 1)

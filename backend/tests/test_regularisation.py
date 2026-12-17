@@ -75,7 +75,7 @@ def test_sans_la_precision_rien_n_est_regularise(connecte, db_vide):
 
 def test_mise_a_jour_des_donnees_12_points_valides(connecte, db_vide):
     """Historique + versions d'octobre + points 11 et 12 (n°12 et 13) + loyer d'octobre-décembre 2026."""
-    _importer(db_vide)
+    _preparer(db_vide)  # historique d'origine + loyers de 2025T4 à 2026T3
     lire = lambda nom: open(f"tests/data/{nom}", encoding="utf-8").read()  # noqa: E731
     with Session(db_vide) as db:
         importer_historique(db, lire("comptes_rendus_versions_2026-10.json"), mettre_a_jour=True)
