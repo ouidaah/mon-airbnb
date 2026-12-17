@@ -29,10 +29,12 @@ def test_chiffres_identiques_a_la_regularisation(connecte, db_vide):
         assert p["benefice_corrige"] == p["benefice"] - p["loyer"]
         # Le loyer, payé par le propriétaire, n'est pas retenu sur sa part : seule la commission change
         assert p["part_corrigee"] == p["part"] + p["ecart"]
-        assert sum(q["part"] for q in p["quittances"]) - p["loyer"] in (D(-2), D(-1), D(0), D(1), D(2))  # arrondis
-    assert sum(p["ecart"] for p in points) == D(595882)
-    assert sum(p["part_corrigee"] for p in points) == D(3817040)  # solde après régularisation, avant versements
-    assert {p["numero"] for p in points if p["commission_corrigee"] == 0} == {2, 5, 6, 8}  # périodes déficitaires
+        assert sum(m for _, m in p["echeances"]) == p["loyer_du"]  # mois entiers, sans prorata
+        assert (p["a_payer"], p["reste"]) == (p["reste_avant"] + p["loyer_du"], p["a_payer"] - p["loyer"])
+    assert sum(p["ecart"] for p in points) == D(742498)
+    assert sum(p["part_corrigee"] for p in points) == D(3963656)  # solde après régularisation, avant versements
+    # Aucune commission tant que le loyer n'est pas payé : seul le n°10 en comporte une
+    assert {p["numero"] for p in points if p["commission_corrigee"] == 0} == set(range(1, 10))
 
 
 def test_loyer_d_octobre_dans_l_investissement(connecte, db_vide):
@@ -42,13 +44,15 @@ def test_loyer_d_octobre_dans_l_investissement(connecte, db_vide):
         c.execute(text("UPDATE contract_terms SET rent_counted_from = DATE '2025-11-05', investment_value = 10944630"))
     r = connecte.get("/api/conciergerie/regularisation").json()
     lignes = {ligne["numero"]: ligne for ligne in r["lignes"]}
-    assert [D(lignes[n]["loyer"]) for n in (1, 2, 3)] == [D(0), D(337500), D(405000)]
-    assert D(lignes[1]["ecart"]) == 0 and D(r["totaux"]["ecart"]) == D(595882 - 67500)
-    assert D(r["loyer_hors_periodes"]) == D(630000)  # le loyer d'octobre n'est pas « hors périodes » : il est investi
+    assert [D(lignes[n]["loyer_du"]) for n in (1, 2, 3)] == [D(337500)] * 3  # un mois entier par point
+    assert [D(lignes[n]["loyer"]) for n in (1, 2, 3)] == [D(337500), D(253755), D(421245)]
+    assert D(lignes[1]["ecart"]) == D(67500) and D(r["totaux"]["ecart"]) == D(674999)
+    # Le loyer d'octobre 2025 n'est pas « hors périodes » : il est investi ; seul reste l'échéance du 05/09/2026
+    assert D(r["loyer_hors_periodes"]) == D(337500)
     with Session(db_vide) as db:
         p = points_corriges.point(db, lignes[1]["statement_id"])
-    assert p["loyer_a_partir_du"] == date(2025, 11, 5) and p["quittances"] == []
-    assert p["commission_corrigee"] == p["commission"]
+    assert p["loyer_a_partir_du"] == date(2025, 11, 5) and p["echeances"] == [(date(2025, 11, 5), D(337500))]
+    assert (p["commission"], p["commission_corrigee"]) == (D(90451), D(22951))
     assert p["amortissement"]["valeur"] == D(10944630)
     assert connecte.get(f"/api/comptes-rendus/{lignes[1]['statement_id']}/correction.pdf").status_code == 200
 
@@ -112,9 +116,11 @@ def test_nouvelles_versions_puis_correction_des_onze_comptes_rendus(connecte, db
     # parts recalculées (arrondi du n°1) + commissions corrigées, loyer déduit : il n'amortit pas l'investissement
     assert a["parts_corrigees"] == D(3563382) + ecarts - loyers
     assert a["reste_corrige"] == a["valeur"] - a["parts_corrigees"]
-    with Session(db_vide) as db:  # n°1 corrigé par la conciergerie : 10 607 130 − 91 807 (part déclarée arrondie)
+    with db_vide.begin() as c:  # accord du 11/11/2026 : loyer compté dès le 05/11/2025, investissement 10 944 630
+        c.execute(text("UPDATE contract_terms SET rent_counted_from = DATE '2025-11-05', investment_value = 10944630"))
+    with Session(db_vide) as db:  # n°1 corrigé par la conciergerie : 10 944 630 − 91 807 (part déclarée arrondie)
         premier = db.scalar(select(ConciergeStatement.id).where(ConciergeStatement.number == 1))
-        assert points_corriges.point(db, premier)["amortissement"]["reste_corrige"] == D(10515324)
+        assert points_corriges.point(db, premier)["amortissement"]["reste_corrige"] == D(10852824)
 
 
 def test_nouvelle_version_refusee_si_les_totaux_changent(db_vide):

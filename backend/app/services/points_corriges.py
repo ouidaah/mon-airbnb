@@ -1,13 +1,12 @@
 """PDF « déclaré / corrigé » à adresser à la conciergerie, un par compte rendu (« point »), et un récapitulatif.
 
 Pour chaque compte rendu : ce que la conciergerie a déclaré (séjours, charges, bénéfice, commission, part du
-propriétaire), puis la correction proposée : le loyer et les charges locatives de la période (montant mensuel des
-quittances, un mois comptant 30 jours ; article 5 du contrat) sont ajoutés aux charges servant au calcul
-du bénéfice, et la commission est recalculée. Les chiffres sont ceux de services/regularisation.py, donc ceux de
-l'écran « Régularisation ».
+propriétaire), puis la correction proposée : les entrées remboursent d'abord le loyer (mois entiers dus le 5, sans
+prorata ; reste d'avant + loyer du point), le manque est reporté au point suivant, et la commission est recalculée sur
+ce qui reste. Les chiffres sont ceux de services/regularisation.py, donc ceux de l'écran « Régularisation ».
 
-Le loyer est payé par le propriétaire lui-même : il réduit la base de la commission, mais n'est pas retenu sur la
-somme que la conciergerie doit verser. Part corrigée = part déclarée + commission prise en trop.
+Le loyer est payé par le propriétaire lui-même : la conciergerie le lui rembourse sur les entrées. Part corrigée =
+part déclarée + commission prise en trop.
 Ton neutre : une proposition de correction, pas une accusation.
 """
 
@@ -27,16 +26,17 @@ from app.models import ConciergeStatement, Payout
 from app.services import comptes_rendus
 from app.services.contrat import conditions_applicables
 from app.services.rapports import _texte
-from app.services.regularisation import _loyers, _part, debut_loyer, jours_couverts, mensuel, regularisation
+from app.services.regularisation import regularisation
 
 MOTIF = ("Article 5 du contrat : toutes les charges de l'appartement, fixes et variables, entrent dans le calcul du "
-         "bénéfice. Le loyer et les charges locatives en font partie ; payés directement par le propriétaire, ils "
-         "n'apparaissent pas dans le compte rendu et sont donc ajoutés ici aux charges de la période. Le loyer se "
-         "compte au mois, tel qu'il est payé (trimestre payé d'avance divisé par 3), un mois comptant 30 jours : "
-         "30 jours valent un mois de loyer.")
-RAPPEL = ("Le loyer est payé par le propriétaire : il réduit le bénéfice sur lequel la commission est calculée, mais "
-          "il n'est pas retenu sur la somme qui revient au propriétaire. Si le bénéfice corrigé est négatif, la "
-          "commission est nulle ; aucun report de déficit n'est appliqué (non prévu au contrat).")
+         "bénéfice. Le loyer et les charges locatives en font partie. Ils se comptent en mois entiers de 337 500 FCFA, "
+         "dus le 5 de chaque mois, sans prorata. Les entrées les remboursent en premier : ce qui manque est reporté "
+         "au point suivant, et aucune commission n'est due tant que le loyer n'est pas payé.")
+RAPPEL = ("Le loyer est payé par le propriétaire, puis remboursé par la conciergerie sur les entrées. La commission, "
+          "arrondie à l'unité inférieure, ne porte que sur ce qui reste une fois le loyer payé. Aucun report de "
+          "déficit n'est appliqué (non prévu au contrat) : seul le loyer impayé se reporte.")
+MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
+        "décembre")
 
 
 class PointIntrouvable(LookupError):
@@ -87,15 +87,8 @@ def point(db: Session, statement_id: int) -> dict:
     lignes = sorted(s.lines, key=lambda x: x.position)
     sejours = [(x.label_as_written, x.amount_as_written) for x in lignes if x.kind == "sejour"]
     charges = [(x.label_as_written, x.amount_as_written) for x in lignes if x.kind == "charge"]
-    quittances, a_partir = [], debut_loyer(conditions, s)
-    for e in sorted(_loyers(db), key=lambda e: (e.service_period_start or e.expense_date, e.id)):
-        part = _part(e, a_partir, s.period_end)
-        if part > 0:
-            debut, fin = e.service_period_start or e.expense_date, e.service_period_end or e.expense_date
-            quittances.append({"libelle": e.label, "debut": debut, "fin": fin, "montant": e.amount_total,
-                               "mensuel": mensuel(e).quantize(Decimal(1)),
-                               "jours": jours_couverts(e, a_partir, s.period_end),
-                               "part": part.quantize(Decimal(1))})
+    echeances = [(date.fromisoformat(e["date"]), _d(e["montant"])) for e in ligne["echeances"]]
+    a_partir = conditions.rent_counted_from
     benefice, loyer = _d(ligne["benefice"]), _d(ligne["loyer"])
     prise, recalculee = _d(ligne["commission_prise"]), _d(ligne["commission_recalculee"])
     part_declaree = s.declared_owner_amount if s.declared_owner_amount is not None else benefice - prise
@@ -105,14 +98,28 @@ def point(db: Session, statement_id: int) -> dict:
         "ca": s.declared_revenue if s.declared_revenue is not None else controle.chiffre_affaires,
         "total_charges": s.declared_expenses if s.declared_expenses is not None else controle.charges,
         "benefice": benefice, "commission": prise, "part": part_declaree,
-        "loyer": loyer, "quittances": quittances,
-        "loyer_a_partir_du": conditions.rent_counted_from if a_partir > s.period_start else None,
+        "loyer": loyer, "echeances": echeances, "reste_avant": _d(ligne["reste_avant"]),
+        "loyer_du": _d(ligne["loyer_du"]), "a_payer": _d(ligne["a_payer"]), "reste": _d(ligne["reste"]),
+        "loyer_a_partir_du": a_partir if a_partir and a_partir > s.period_start else None,
         "investissement": conditions.investment_value, "benefice_corrige": benefice - loyer,
         "commission_corrigee": recalculee, "ecart": prise - recalculee,
         "part_corrigee": part_declaree + prise - recalculee,
         "ecarts_calcul": [e.libelle for e in controle.ecarts],
         "amortissement": _amortissement(db, s, regularisees),
     }
+
+
+def _de_mois(jour: date) -> str:
+    """« de novembre 2025 », « d'août 2026 » : l'élision devant une voyelle."""
+    nom = MOIS[jour.month - 1]
+    return f"{'d' + chr(39) if nom[0] in 'aeiou' else 'de '}{nom} {jour.year}"
+
+
+def _libelle_loyer(echeances: list[tuple[date, Decimal]]) -> str:
+    """« Loyer de novembre 2025 », « Loyers d'août 2026 et de septembre 2026 », ou « Aucun loyer échu »."""
+    if not echeances:
+        return "Aucun loyer échu pendant ce point"
+    return ("Loyer " if len(echeances) == 1 else "Loyers ") + " et ".join(_de_mois(d) for d, _ in echeances)
 
 
 def _pourcentage(partie: Decimal, total: Decimal) -> str:
@@ -170,14 +177,14 @@ def _elements(p: dict, styles) -> list:
                  texte(MOTIF), Spacer(1, 2 * mm)]
     if p["loyer_a_partir_du"]:
         elements += [texte(f"Comme convenu, le loyer antérieur au {_fr(p['loyer_a_partir_du'])} fait partie de "
-                           f"l'investissement de départ ({_fcfa(p['investissement'])}) : il n'est pas déduit ici, "
+                           f"l'investissement de départ ({_fcfa(p['investissement'])}) : il n'est pas remboursé ici, "
                            f"seul le loyer à partir du {_fr(p['loyer_a_partir_du'])} l'est.", "Note"),
                      Spacer(1, 2 * mm)]
     comparaison = [
         ["", "Déclaré", "Corrigé", "Écart"],
         [para("Chiffre d'affaires"), _fcfa(p["ca"]), _fcfa(p["ca"]), "-"],
         [para("Charges déclarées"), _fcfa(p["total_charges"]), _fcfa(p["total_charges"]), "-"],
-        [para(f"Loyer et charges locatives ({p['jours']} jours, mois de 30 jours)"), "non compté", _fcfa(p["loyer"]),
+        [para("Loyer et charges locatives remboursés par les entrées"), "non compté", _fcfa(p["loyer"]),
          _fcfa(p["loyer"], True)],
         [para("<b>Bénéfice servant au calcul de la commission</b>"), _fcfa(p["benefice"]), _fcfa(p["benefice_corrige"]),
          _fcfa(p["benefice_corrige"] - p["benefice"], True)],
@@ -189,6 +196,22 @@ def _elements(p: dict, styles) -> list:
     elements += [Table(comparaison, colWidths=[76 * mm, 32 * mm, 32 * mm, 30 * mm], style=TableStyle([
         *grille.getCommands(), ("BACKGROUND", (0, 6), (-1, 6), colors.HexColor("#fff7e0"))])), Spacer(1, 2 * mm),
         texte(f"Commission à régulariser pour cette période : <b>{_fcfa(p['ecart'])}</b>."), texte(RAPPEL, "Note")]
+
+    # Le loyer, d'un point à l'autre : à payer, disponible, payé, reste reporté
+    loyer = [["Le loyer de ce point", "Montant"],
+             [para("Reste du point précédent"), _fcfa(p["reste_avant"])],
+             [para("+ " + _libelle_loyer(p["echeances"])), _fcfa(p["loyer_du"])],
+             [para("<b>= Loyer à payer</b>"), _fcfa(p["a_payer"])],
+             [para("Argent disponible (entrées − dépenses hors loyer)"), _fcfa(p["benefice"])],
+             [para("<b>Loyer payé par les entrées</b>"), _fcfa(p["loyer"])],
+             [para(f"<b>➜ Reste à reporter au point n°{p['numero'] + 1}</b>"), _fcfa(p["reste"])]]
+    elements += [Spacer(1, 2 * mm), KeepTogether([
+        Table(loyer, colWidths=[120 * mm, 50 * mm], style=TableStyle([
+            *grille.getCommands(), ("BACKGROUND", (0, 3), (-1, 3), colors.HexColor("#eef2f0")),
+            ("BACKGROUND", (0, 6), (-1, 6), colors.HexColor("#fff7e0"))])),
+        Spacer(1, 1 * mm),
+        texte("Si l'argent disponible ne couvre pas le loyer à payer, on paie ce qui est possible et le reste est "
+              "reporté ; la commission ne se calcule qu'une fois le loyer payé.", "Note")])]
 
     a = p["amortissement"]
     if a:
@@ -215,12 +238,11 @@ def _elements(p: dict, styles) -> list:
                   "report des cumuls. Ces cumuls reposent sur les parts annoncées dans les comptes rendus. "
                   f"Sommes effectivement versées au propriétaire à ce jour : <b>{_fcfa(a['recu'])}</b>, soit "
                   f"{_pourcentage(a['recu'], a['valeur'])} de l'investissement réellement récupéré.", "Note")])]
-    detail = [["Quittance (payée par le propriétaire)", "Période payée", "Par mois", "Jours", "Part de la période"]]
-    detail += [[para(f"{q['libelle']} : {_fcfa(q['montant'])}"), f"{_fr(q['debut'])} - {_fr(q['fin'])}",
-                _fcfa(q["mensuel"]), f"{q['jours']} / 30", _fcfa(q["part"])] for q in p["quittances"]]
-    detail += [[para("<b>Total pour la période</b>"), "", "", "", _fcfa(p["loyer"])]]
-    elements += [Spacer(1, 2 * mm), KeepTogether([texte("Annexe : détail du loyer de la période", "Heading2"),
-                                                  Table(detail, colWidths=[54 * mm, 40 * mm, 28 * mm, 18 * mm, 30 * mm],
+    detail = [["Loyer et charges locatives", "Dû le", "Montant du mois"]]
+    detail += [[para("Loyer " + _de_mois(d)), _fr(d), _fcfa(m)] for d, m in p["echeances"]]
+    detail += [[para("<b>Loyer échu pendant ce point</b>"), "", _fcfa(p["loyer_du"])]]
+    elements += [Spacer(1, 2 * mm), KeepTogether([texte("Annexe : mois de loyer échus pendant ce point", "Heading2"),
+                                                  Table(detail, colWidths=[90 * mm, 40 * mm, 40 * mm],
                                                         style=grille)])]
     if p["ecarts_calcul"]:
         elements.append(texte("Par ailleurs, le recalcul des totaux de votre compte rendu diffère sur : "

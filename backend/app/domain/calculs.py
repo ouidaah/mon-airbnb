@@ -183,3 +183,41 @@ def controler_compte_rendu(
 def tronquer(montant: Decimal, decimales: int = 0) -> Decimal:
     """Arrondi inférieur, tel que pratiqué par la conciergerie sur la commission (constaté, doc 09)."""
     return _decimal(montant).quantize(Decimal(1).scaleb(-decimales), rounding=ROUND_FLOOR)
+
+
+# --- Remboursement du loyer par la conciergerie (méthode du 21/11/2026) ---------------------------------
+
+@dataclass(frozen=True)
+class PointLoyer:
+    """Un compte rendu (« point ») vu sous l'angle du remboursement du loyer."""
+    numero: int
+    reste_avant: Decimal  # loyer resté impayé au point précédent
+    loyer_du: Decimal  # loyers échus pendant ce point (mois entiers, dus le jour d'échéance)
+    a_payer: Decimal  # reste_avant + loyer_du
+    disponible: Decimal  # bénéfice avant loyer : entrées − dépenses hors loyer
+    paye: Decimal  # ce que les entrées remboursent : min(max(disponible, 0), a_payer)
+    reste: Decimal  # a_payer − paye : reporté au point suivant
+    apres_loyer: Decimal  # disponible − paye : base de la commission
+    commission: Decimal
+
+
+def chainer_loyer(points: Iterable[tuple[int, Decimal, Decimal, Decimal]]) -> list[PointLoyer]:
+    """Enchaîne les points : les entrées paient d'abord le loyer, le manque est reporté, la commission vient après.
+
+    Chaque élément est (numéro, bénéfice avant loyer, loyers échus pendant le point, taux de commission).
+    Le loyer se compte en mois entiers (aucun prorata au jour). Le reste impayé s'ajoute au loyer du point suivant
+    et passe avant toute commission ; la commission, au taux du contrat et arrondie à l'unité inférieure, ne porte
+    que sur ce qui reste une fois le loyer payé. Un bénéfice négatif ne rembourse rien et n'est pas reporté
+    (non prévu au contrat).
+    """
+    resultat: list[PointLoyer] = []
+    reste = Decimal(0)
+    for numero, benefice, du, taux in points:
+        benefice, du, taux = _decimal(benefice), _decimal(du), _decimal(taux)
+        a_payer = reste + du
+        paye = min(max(benefice, Decimal(0)), a_payer)
+        apres = benefice - paye
+        commission = tronquer(max(apres, Decimal(0)) * taux)
+        resultat.append(PointLoyer(numero, reste, du, a_payer, benefice, paye, a_payer - paye, apres, commission))
+        reste = a_payer - paye
+    return resultat

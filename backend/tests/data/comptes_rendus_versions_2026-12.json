@@ -1,0 +1,109 @@
+{
+ "source": "Points 11 et 12 de la conciergerie, valides le 16/12/2026 (n°12 et n°13 dans l'application : la conciergerie a fusionne ses points 2 et 3). Voyageurs designes par leurs initiales. Commission et part non declarees : elles sont recalculees par la regularisation.",
+ "devise": "XOF",
+ "taux_commission": "0.20",
+ "valeur_appartement": 10607130,
+ "comptes_rendus": [
+  {
+   "numero": 12,
+   "periode": [
+    "2026-10-05",
+    "2026-11-14"
+   ],
+   "sejours": [
+    [
+     "Se",
+     "agence",
+     "2026-10-16",
+     "2026-10-19",
+     88000
+    ],
+    [
+     "Ay",
+     "airbnb",
+     "2026-10-30",
+     "2026-11-14",
+     262851
+    ]
+   ],
+   "charges": [
+    [
+     "Draps et serviettes",
+     8200
+    ],
+    [
+     "Entretien",
+     25000
+    ],
+    [
+     "Isocèl",
+     15000
+    ],
+    [
+     "Facture eau",
+     4155
+    ]
+   ],
+   "declare": {
+    "benefice": 298496,
+    "commission": 0,
+    "part": 298496,
+    "ca_cumule": 5510835,
+    "benefice_cumule": 323382,
+    "reste_a_amortir": 10621248
+   },
+   "anomalies_attendues": [
+    "Point 11 de la conciergerie"
+   ]
+  },
+  {
+   "numero": 13,
+   "periode": [
+    "2026-11-14",
+    "2026-12-05"
+   ],
+   "sejours": [
+    [
+     "Gi",
+     "airbnb",
+     "2026-11-15",
+     "2026-12-05",
+     314354
+    ]
+   ],
+   "charges": [
+    [
+     "Draps et serviettes",
+     7400
+    ],
+    [
+     "Entretien",
+     25000
+    ],
+    [
+     "Isocèl",
+     15000
+    ],
+    [
+     "Gaz",
+     11000
+    ],
+    [
+     "Lavage tapis",
+     6000
+    ]
+   ],
+   "declare": {
+    "benefice": 249954,
+    "commission": 0,
+    "part": 249954,
+    "ca_cumule": 5825189,
+    "benefice_cumule": 323382,
+    "reste_a_amortir": 10621248
+   },
+   "anomalies_attendues": [
+    "Point 12 de la conciergerie"
+   ]
+  }
+ ]
+}

@@ -9,6 +9,7 @@ from app.domain.calculs import (
     Blocage,
     Sejour,
     arrondir,
+    chainer_loyer,
     controler_compte_rendu,
     nuits,
     nuits_par_mois,
@@ -131,3 +132,68 @@ def test_hors_commercialisation_exclu_et_non_calculable():
 def test_compte_rendu_sans_benefice_ne_donne_pas_de_commission():
     controle = controler_compte_rendu([D(10000)], [D(15000)], D("0.20"))
     assert (controle.benefice, controle.commission_theorique) == (D(-5000), D(0))
+
+
+# --- Remboursement du loyer : les 12 points validés avec la conciergerie (16/12/2026) ---
+
+# (numéro, entrées, dépenses hors loyer, loyers échus dans le point)
+POINTS_VALIDES = [
+    (1, 506315, 54057, 337500), (2, 925540, 65879, 675000), (3, 406650, 71600, 337500),
+    (4, 356934, 126712, 337500), (5, 345000, 41600, 337500), (6, 480000, 39200, 337500),
+    (7, 169674, 47636, 337500), (8, 465580, 49800, 337500), (9, 1023696, 156459, 675000),
+    (10, 480595, 52816, 337500), (11, 350851, 52355, 337500), (12, 314354, 64400, 337500),
+]
+# (à payer, payé, reste reporté, commission) par point
+ATTENDU = [
+    (337500, 337500, 0, 22951), (675000, 675000, 0, 36932), (337500, 335050, 2450, 0),
+    (339950, 230222, 109728, 0), (447228, 303400, 143828, 0), (481328, 440800, 40528, 0),
+    (378028, 122038, 255990, 0), (593490, 415780, 177710, 0), (852710, 852710, 0, 2905),
+    (337500, 337500, 0, 18055), (337500, 298496, 39004, 0), (376504, 249954, 126550, 0),
+]
+
+
+def _chaine():
+    return chainer_loyer([(n, D(e - d), D(du), D("0.20")) for n, e, d, du in POINTS_VALIDES])
+
+
+def test_chaine_loyer_reproduit_les_douze_points_valides():
+    points = _chaine()
+    assert [(p.a_payer, p.paye, p.reste, p.commission) for p in points] == [tuple(map(D, a)) for a in ATTENDU]
+
+
+def test_le_reste_d_un_point_est_ajoute_au_suivant():
+    points = _chaine()
+    assert all(suivant.reste_avant == precedent.reste for precedent, suivant in zip(points, points[1:], strict=False))
+    assert (points[3].reste_avant, points[11].reste_avant) == (D(2450), D(39004))  # points 4 et 12
+
+
+def test_aucune_commission_tant_que_le_loyer_n_est_pas_paye():
+    assert all(p.commission == 0 for p in _chaine() if p.reste > 0)
+
+
+def test_bilan_au_point_12():
+    points = _chaine()
+    assert sum(p.loyer_du for p in points) == D(4725000)  # 14 mois de novembre 2025 à décembre 2026
+    assert sum(p.paye for p in points) == D(4598450)
+    assert points[-1].reste == D(126550)  # à reporter au point 13
+    assert sum(p.commission for p in points) == D(80843)  # points 1 à 11 : 22 951 + 36 932 + 2 905 + 18 055
+    # chaque franc des entrées est soit un loyer remboursé, soit une charge, soit une commission, soit une part
+    assert sum(p.paye for p in points) + sum(p.reste for p in points[-1:]) == sum(p.loyer_du for p in points)
+
+
+def test_benefice_negatif_ne_rembourse_rien_et_n_est_pas_reporte():
+    a, b = chainer_loyer([(1, D(-5000), D(337500), D("0.20")), (2, D(400000), D(337500), D("0.20"))])
+    assert (a.paye, a.reste, a.commission, a.apres_loyer) == (D(0), D(337500), D(0), D(-5000))
+    assert (b.a_payer, b.paye, b.reste) == (D(675000), D(400000), D(275000))  # le déficit de 5 000 n'est pas reporté
+
+
+def test_commission_arrondie_a_l_unite_inferieure():
+    (p,) = chainer_loyer([(1, D(1000), D(0), D("0.20"))])
+    assert p.commission == D(200)
+    (p,) = chainer_loyer([(1, D(1003), D(0), D("0.20"))])
+    assert p.commission == D(200)  # 200,6 tronqué, pas arrondi à 201
+
+
+def test_montant_en_float_refuse():
+    with pytest.raises(TypeError):
+        chainer_loyer([(1, 1000.5, D(0), D("0.20"))])

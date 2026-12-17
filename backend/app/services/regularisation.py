@@ -1,25 +1,29 @@
-"""Régularisation de la commission : bénéfice des comptes rendus diminué du loyer et des charges locatives.
+"""Régularisation de la commission selon la méthode validée avec la conciergerie (21/11/2026) : le loyer d'abord.
 
-Pour chaque compte rendu, le loyer et les charges locatives des jours de sa période sont déduits du bénéfice déclaré :
-le loyer se compte au mois (montant de la quittance divisé par le nombre de mois qu'elle couvre), un mois comptant
-30 jours, comme le propriétaire le paie et l'explique à la conciergerie. Le loyer antérieur à la date fixée au contrat
-(rent_counted_from) fait partie de l'investissement et n'est pas déduit. La commission est recalculée au taux du
-contrat, arrondie à l'unité inférieure comme le fait la conciergerie, et nulle si le bénéfice devient négatif. Le
-report des déficits n'étant pas prévu au contrat, il n'est pas appliqué : la variante avec report est seulement
-affichée.
+Le loyer se compte en mois entiers, jamais au prorata des jours : chaque mois est dû le 5 (JOUR_ECHEANCE) et se
+rattache au compte rendu (« point ») dont la période contient cette échéance, c'est-à-dire après la fin du point
+précédent et au plus tard à la fin de celui-ci. Les loyers antérieurs à la date fixée au contrat (rent_counted_from)
+font partie de l'investissement et ne sont pas comptés.
+
+Pour chaque point, les entrées nettes des dépenses hors loyer (le bénéfice déclaré) remboursent d'abord le loyer à
+payer : le reste d'avant plus les mois échus. Ce qui manque est reporté sur le point suivant, et aucune commission
+n'est due tant que le loyer n'est pas payé. La commission, au taux du contrat et arrondie à l'unité inférieure comme
+le fait la conciergerie, ne porte que sur ce qui reste après le loyer (services/domain : chainer_loyer).
 """
 
-from datetime import date, timedelta
+import calendar
+from datetime import date
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.calculs import controler_compte_rendu
+from app.domain.calculs import chainer_loyer, controler_compte_rendu
 from app.models import ConciergeStatement, Expense, ExpenseCategory
 from app.services.contrat import conditions_applicables
 
 CLES_LOYER = ("loyer", "charges_locatives")
+JOUR_ECHEANCE = 5  # le loyer est payé le 5 de chaque mois
 
 
 def _loyers(db: Session) -> list[Expense]:
@@ -32,37 +36,49 @@ def _couverture(e: Expense) -> tuple[date, date]:
     return e.service_period_start or e.expense_date, e.service_period_end or e.expense_date
 
 
-def mensuel(e: Expense) -> Decimal:
-    """Montant mensuel d'une quittance : un trimestre payé d'avance se divise par 3."""
+def echeances(e: Expense, jour: int = JOUR_ECHEANCE) -> list[date]:
+    """Échéances d'une quittance : le `jour` de chaque mois de la période payée (un trimestre en compte trois).
+
+    Une quittance sans échéance dans sa période (un seul jour, différent du `jour`) compte pour un mois, à sa date.
+    """
     d0, d1 = _couverture(e)
-    return e.amount_total / ((d1.year - d0.year) * 12 + d1.month - d0.month + 1)
+    dates, annee, mois = [], d0.year, d0.month
+    while (annee, mois) <= (d1.year, d1.month):
+        echeance = date(annee, mois, min(jour, calendar.monthrange(annee, mois)[1]))
+        if d0 <= echeance <= d1:
+            dates.append(echeance)
+        annee, mois = (annee + 1, 1) if mois == 12 else (annee, mois + 1)
+    return dates or [d0]
 
 
-def jours_couverts(e: Expense, debut: date, fin: date) -> int:
-    """Jours de [debut, fin[ couverts par la quittance."""
-    d0, d1 = _couverture(e)
-    return max((min(fin - timedelta(days=1), d1) - max(debut, d0)).days + 1, 0)
+def echeancier(loyers: list[Expense]) -> dict[date, Decimal]:
+    """Montant du loyer et des charges locatives dû à chaque échéance : la quittance divisée par ses mois."""
+    calendrier: dict[date, Decimal] = {}
+    for e in loyers:
+        dates = echeances(e)
+        for echeance in dates:
+            calendrier[echeance] = calendrier.get(echeance, Decimal(0)) + e.amount_total / len(dates)
+    return calendrier
 
 
-def _part(e: Expense, debut: date, fin: date) -> Decimal:
-    """Part d'une quittance tombant dans [debut, fin[ : montant mensuel ÷ 30 par jour couvert."""
-    return mensuel(e) * jours_couverts(e, debut, fin) / 30
-
-
-def debut_loyer(conditions, s: ConciergeStatement) -> date:
-    """Premier jour de la période dont le loyer est déduit : avant rent_counted_from, il est dans l'investissement."""
-    return max(s.period_start, conditions.rent_counted_from or s.period_start)
+def _arrondi(montant: Decimal) -> Decimal:
+    return montant.quantize(Decimal(1), ROUND_HALF_UP)
 
 
 def regularisation(db: Session) -> dict:
-    loyers = _loyers(db)
-    lignes, report = [], Decimal(0)
-    totaux = {k: Decimal(0) for k in ("benefice", "loyer", "apres_loyer", "commission_prise", "commission_recalculee",
-                                      "ecart", "commission_avec_report")}
+    calendrier = echeancier(_loyers(db))
+    entrees, rattachees, depuis_min, fin_precedente = [], set(), None, None
     for s in db.scalars(select(ConciergeStatement).order_by(ConciergeStatement.number)):
+        debut_fenetre, fin_precedente = fin_precedente, max(fin_precedente or s.period_end, s.period_end)
         conditions = conditions_applicables(db, s.period_start)
         if conditions is None or not conditions.rent_deducted:
             continue
+        depuis = conditions.rent_counted_from
+        if depuis is not None:
+            depuis_min = depuis if depuis_min is None else min(depuis_min, depuis)
+        dates = sorted(d for d in calendrier if (debut_fenetre is None or d > debut_fenetre) and d <= s.period_end
+                       and (depuis is None or d >= depuis))
+        rattachees.update(dates)
         benefice = s.declared_profit
         if benefice is None:  # sinon, bénéfice recalculé à partir des lignes du compte rendu
             benefice = controler_compte_rendu(
@@ -71,36 +87,34 @@ def regularisation(db: Session) -> dict:
                 s.commission_rate).benefice
         prise = s.declared_commission if s.declared_commission is not None else \
             (max(benefice, Decimal(0)) * s.commission_rate).quantize(Decimal(1), ROUND_FLOOR)
-        debut = debut_loyer(conditions, s)
-        loyer = sum((_part(e, debut, s.period_end) for e in loyers), Decimal(0)).quantize(Decimal(1), ROUND_HALF_UP)
-        apres = benefice - loyer
-        recalculee = (max(apres, Decimal(0)) * s.commission_rate).quantize(Decimal(1), ROUND_FLOOR)
-        base_report = apres + report
-        avec_report = (max(base_report, Decimal(0)) * s.commission_rate).quantize(Decimal(1), ROUND_FLOOR)
-        report = min(base_report, Decimal(0))
+        du = _arrondi(sum((calendrier[d] for d in dates), Decimal(0)))
+        entrees.append((s, dates, prise, (s.number, benefice, du, s.commission_rate)))
+
+    chaine = chainer_loyer([e[3] for e in entrees])
+    lignes = []
+    totaux = {k: Decimal(0) for k in ("benefice", "loyer_du", "loyer", "apres_loyer", "commission_prise",
+                                      "commission_recalculee", "ecart")}
+    for (s, dates, prise, _), p in zip(entrees, chaine, strict=True):
         ligne = {"numero": s.number, "statement_id": s.id, "periode_debut": s.period_start.isoformat(),
-                 "periode_fin": s.period_end.isoformat(),
-                 "loyer_debut": min(debut, s.period_end).isoformat(), "taux": str(s.commission_rate),
-                 "benefice": benefice,
-                 "loyer": loyer, "apres_loyer": apres, "commission_prise": prise,
-                 "commission_recalculee": recalculee, "ecart": prise - recalculee,
-                 "commission_avec_report": avec_report}
+                 "periode_fin": s.period_end.isoformat(), "taux": str(s.commission_rate),
+                 "echeances": [{"date": d.isoformat(), "montant": str(_arrondi(calendrier[d]))} for d in dates],
+                 "benefice": p.disponible, "reste_avant": p.reste_avant, "loyer_du": p.loyer_du,
+                 "a_payer": p.a_payer, "loyer": p.paye, "reste": p.reste,
+                 "apres_loyer": p.apres_loyer, "commission_prise": prise, "commission_recalculee": p.commission,
+                 "ecart": prise - p.commission}
         for cle in totaux:
             totaux[cle] += ligne[cle]
         lignes.append(ligne)
-    periodes = [(date.fromisoformat(ligne["loyer_debut"]), date.fromisoformat(ligne["periode_fin"]))
-                for ligne in lignes]
-    borne = periodes[0][0] if periodes else date.min  # le loyer antérieur fait partie de l'investissement
-    hors = sum((mensuel(e) * (jours_couverts(e, borne, date.max) - sum(jours_couverts(e, d, f) for d, f in periodes))
-                / 30 for e in loyers), Decimal(0))
+    hors = sum((m for d, m in calendrier.items() if d not in rattachees and d >= (depuis_min or date.min)), Decimal(0))
     en_texte = lambda valeurs: {k: str(v) if isinstance(v, Decimal) else v for k, v in valeurs.items()}  # noqa: E731
     return {
         "applicable": bool(lignes),
         "lignes": [en_texte(ligne) for ligne in lignes],
-        "totaux": en_texte({**totaux,
-                            "ecart_avec_report": totaux["commission_prise"] - totaux["commission_avec_report"]}),
-        "loyer_hors_periodes": str(hors.quantize(Decimal(1), ROUND_HALF_UP)),
-        "methode": "Loyer et charges locatives déduits du bénéfice de chaque compte rendu : montant mensuel des "
-                   "quittances, un mois comptant 30 jours ; commission au taux du contrat, nulle si le bénéfice "
-                   "devient négatif ; sans report des déficits (non prévu au contrat).",
+        "totaux": en_texte(totaux),
+        "reste_a_reporter": str(chaine[-1].reste) if chaine else "0",
+        "loyer_hors_periodes": str(_arrondi(hors)),
+        "methode": "Le loyer et les charges locatives se comptent en mois entiers, dus le 5 de chaque mois, sans "
+                   "prorata. Les entrées (nettes des dépenses) les remboursent en premier ; ce qui manque est reporté "
+                   "au point suivant et aucune commission n'est due tant que le loyer n'est pas payé. La commission, "
+                   "au taux du contrat et arrondie à l'unité inférieure, porte sur ce qui reste ensuite.",
     }

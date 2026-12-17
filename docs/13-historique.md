@@ -34,6 +34,8 @@ Tests : 183 backend + 21 frontend + 6 de bout en bout.
 
 **Complément du 23/10/2026 — équivalent en euros** : à côté de chaque montant en FCFA (écrans, rapport PDF, colonne « (€) » des exports), à la parité fixe 1 € = 655,957 FCFA ; affichage seulement, calculs en FCFA ; option « Afficher l'équivalent en euros » dans Plus.
 
+**Complément du 16/12/2026 — le loyer d'abord.** La conciergerie a validé la méthode de calcul du 21/11/2026 sur les 12 points : le loyer se compte en **mois entiers de 337 500 FCFA, dus le 5, sans prorata** ; les entrées le remboursent en premier, **le manque est reporté au point suivant** et aucune commission n'est due tant que le loyer n'est pas payé (commission de 20 % arrondie à l'unité inférieure sur le reste). Le service de régularisation et le PDF « déclaré / corrigé » suivent désormais cette méthode (`chainer_loyer`, `app/domain/calculs.py`) : à la place du prorata au jour (montant mensuel ÷ 30 × jours), chaque échéance du 5 est rattachée au point dont la période la contient. Résultat sur les 12 points validés : **4 725 000 FCFA dus, 4 598 450 remboursés, 126 550 à reporter au point 13**, commission totale 80 843 FCFA ; l'ancienne « variante avec report des déficits » est supprimée. Le tableau de bord mensuel (§ économie par mois civil) garde sa répartition au prorata des jours : il n'a pas le même objet.
+
 Tests : 170 backend + 19 frontend + 5 de bout en bout. OCR reporté à un sprint ultérieur (D19).
 
 En production : **https://monairbnb-zogbo.duckdns.org** · Exploitation : [docs/exploitation.md](exploitation.md)

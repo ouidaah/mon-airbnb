@@ -11,7 +11,11 @@ type Ligne = {
   periode_debut: string;
   periode_fin: string;
   benefice: string;
+  reste_avant: string;
+  loyer_du: string;
+  a_payer: string;
   loyer: string;
+  reste: string;
   apres_loyer: string;
   commission_prise: string;
   commission_recalculee: string;
@@ -21,6 +25,7 @@ type Regularisation = {
   applicable: boolean;
   lignes: Ligne[];
   totaux: Record<string, string>;
+  reste_a_reporter: string;
   loyer_hors_periodes: string;
   methode: string;
 };
@@ -32,9 +37,10 @@ export default function Regularisation() {
       <p><Link to="/argent">← Argent</Link></p>
       <h1>Régularisation de la commission</h1>
       <p className="discret">
-        Le loyer et les charges locatives sont des charges de l'appartement (article 5 du contrat). Déduits du bénéfice
-        de chaque compte rendu, ils réduisent la commission de 20 %. Ce calcul sert de base de discussion : ce n'est pas
-        un avis juridique.
+        Le loyer et les charges locatives sont des charges de l'appartement (article 5 du contrat). Ils se comptent en
+        mois entiers, dus le 5 de chaque mois, sans prorata : les entrées les remboursent en premier, le manque est
+        reporté au compte rendu suivant, et la commission de 20 % ne porte que sur ce qui reste. Ce calcul sert de base
+        de discussion : ce n'est pas un avis juridique.
       </p>
       <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}
         vide={r?.applicable === false && "Le contrat ne prévoit pas la déduction du loyer (voir Contrat de conciergerie)."}>
@@ -45,15 +51,17 @@ export default function Regularisation() {
               <p className="chiffre-cle"><Montant valeur={r.totaux.ecart} /></p>
               <dl className="details">
                 <dt>Commission prise (comptes rendus)</dt><dd><Montant valeur={r.totaux.commission_prise} /></dd>
-                <dt>Commission loyer déduit</dt><dd><Montant valeur={r.totaux.commission_recalculee} /></dd>
-                <dt>Loyer et charges imputés</dt><dd><Montant valeur={r.totaux.loyer} /></dd>
+                <dt>Commission après remboursement du loyer</dt><dd><Montant valeur={r.totaux.commission_recalculee} /></dd>
+                <dt>Loyer et charges échus</dt><dd><Montant valeur={r.totaux.loyer_du} /></dd>
+                <dt>Loyer remboursé par les entrées</dt><dd><Montant valeur={r.totaux.loyer} /></dd>
+                <dt>Loyer resté à rembourser (reporté au compte rendu suivant)</dt>
+                <dd><strong><Montant valeur={r.reste_a_reporter} /></strong></dd>
               </dl>
               <p className="discret">{r.methode}</p>
               <BoutonsPdf url="/api/conciergerie/corrections.pdf" nom="comptes-rendus-corrections.pdf"
                 libelle="PDF de tous les comptes rendus" />
               <p className="discret">
-                Variante avec report des déficits (non prévue au contrat) : <Montant valeur={r.totaux.ecart_avec_report} />.
-                Loyer tombant hors des périodes des comptes rendus, non imputé : <Montant valeur={r.loyer_hors_periodes} />.
+                Loyer échu mais pas encore rattaché à un compte rendu : <Montant valeur={r.loyer_hors_periodes} />.
               </p>
             </section>
             <ul className="liste">
@@ -64,12 +72,17 @@ export default function Regularisation() {
                     <span className="discret">{formaterDate(l.periode_debut)} → {formaterDate(l.periode_fin)}</span>
                   </div>
                   <dl className="details">
-                    <dt>Bénéfice déclaré</dt><dd><Montant valeur={l.benefice} /></dd>
-                    <dt>Loyer et charges de la période</dt><dd>− <Montant valeur={l.loyer} /></dd>
+                    <dt>Reste du compte rendu précédent</dt><dd><Montant valeur={l.reste_avant} /></dd>
+                    <dt>+ Loyer et charges échus</dt><dd><Montant valeur={l.loyer_du} /></dd>
+                    <dt>= Loyer à rembourser</dt><dd><strong><Montant valeur={l.a_payer} /></strong></dd>
+                    <dt>Argent disponible (bénéfice déclaré)</dt><dd><Montant valeur={l.benefice} /></dd>
+                    <dt>Loyer remboursé par les entrées</dt><dd>− <Montant valeur={l.loyer} /></dd>
+                    <dt>Reste à reporter au compte rendu suivant</dt><dd><strong><Montant valeur={l.reste} /></strong></dd>
                     <dt>Bénéfice après loyer</dt><dd><strong><Montant valeur={l.apres_loyer} /></strong></dd>
                     <dt>Commission prise → recalculée</dt><dd><Montant valeur={l.commission_prise} /> → <Montant valeur={l.commission_recalculee} /></dd>
                   </dl>
-                  {l.apres_loyer.startsWith("-") && <Badge ton="attention">Période déficitaire après loyer</Badge>}
+                  {Number(l.reste) > 0 && <Badge ton="attention">Loyer non remboursé en totalité : reporté</Badge>}
+                  {l.apres_loyer.startsWith("-") && <Badge ton="attention">Bénéfice négatif sur la période</Badge>}
                   <p>Écart : <strong><Montant valeur={l.ecart} /></strong></p>
                   <BoutonsPdf url={`/api/comptes-rendus/${l.statement_id}/correction.pdf`}
                     nom={`compte-rendu-${l.numero}-correction.pdf`} libelle={`PDF du n°${l.numero}`} />

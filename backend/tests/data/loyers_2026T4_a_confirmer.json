@@ -1,0 +1,26 @@
+{
+ "depenses": [
+  {
+   "cle": "loyer-2026T4",
+   "categorie": "loyer",
+   "label": "loyer 2026T4",
+   "expense_date": "2026-10-05",
+   "payment_date": "2026-10-05",
+   "service_period_start": "2026-10-01",
+   "service_period_end": "2026-12-31",
+   "amount_total": "960000",
+   "status": "a_verifier"
+  },
+  {
+   "cle": "charges_locatives-2026T4",
+   "categorie": "charges_locatives",
+   "label": "charges_locatives 2026T4",
+   "expense_date": "2026-10-05",
+   "payment_date": "2026-10-05",
+   "service_period_start": "2026-10-01",
+   "service_period_end": "2026-12-31",
+   "amount_total": "52500",
+   "status": "a_verifier"
+  }
+ ]
+}
