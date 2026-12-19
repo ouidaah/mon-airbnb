@@ -503,3 +503,53 @@ tr.total td { border-top: 1.5px solid var(--texte); }
   color: var(--texte); mix-blend-mode: normal; text-shadow: 0 0 6px var(--surface), 0 0 2px var(--surface); }
 .contenu ul.liste > li { margin-bottom: 0.9rem; }
 .contenu .ligne-titre strong { letter-spacing: -0.01em; }
+
+/* ===== Refonte, étape 3 : listes, filtres, onglets, calendrier, tableaux (19/12/2026) ===== */
+.liste > li { margin-bottom: 0.7rem; }
+.liste .carte { margin-bottom: 0; }
+.lien-carte .ligne-titre strong { font-size: 1.02rem; letter-spacing: -0.01em; }
+.lien-carte .details { margin: 0.6rem 0 0; font-size: 0.93rem; }
+.lien-carte:active { transform: scale(0.99); box-shadow: var(--ombre); }
+.ligne-titre .bouton { min-height: 40px; padding: 0.45rem 1rem; }
+
+/* Filtres : champs en pilules, alignés */
+.filtres { gap: 0.6rem; }
+.filtres select, .filtres input { border-radius: 999px; padding-inline: 1rem; background: var(--surface); }
+.case { min-height: 44px; font-weight: 500; }
+input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
+
+/* Onglets (calendrier, etc.) : contrôle segmenté */
+.onglets { display: inline-flex; gap: 0.25rem; padding: 0.25rem; background: var(--surface-2); border-radius: 999px; }
+.onglets button, .onglets a { min-height: 38px; padding: 0.35rem 1rem; border-radius: 999px; background: transparent; color: var(--discret); border: 0; font-weight: 600; }
+.onglets button:hover:not(:disabled) { background: transparent; color: var(--texte); }
+.onglets [aria-pressed="true"], .onglets [aria-selected="true"], .onglets .active, .onglets button.principal {
+  background: var(--surface); color: var(--accent-fort); box-shadow: var(--ombre); }
+
+/* Calendrier */
+.legende-calendrier { padding: 0.6rem 0.8rem; background: var(--surface); border: 1px solid var(--bordure); border-radius: var(--rayon-petit); }
+.jour { min-height: 3.1rem; font-weight: 600; font-variant-numeric: tabular-nums; transition: transform 0.1s, box-shadow 0.15s; }
+button.jour:hover:not(:disabled) { background: var(--accent-doux); color: var(--texte); }
+button.jour.occupe:hover:not(:disabled) { filter: brightness(1.08); }
+.jour.occupe { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.jour.choisi { outline: 2px solid var(--accent); outline-offset: 2px; }
+.entete-jour { font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.68rem; }
+
+/* Tableaux larges : défilement horizontal dans leur carte plutôt que de déborder de l'écran */
+.carte:has(> table), .graphique:has(> table) { overflow-x: auto; }
+@media (max-width: 600px) { table { font-size: 0.86rem; } td, th { padding: 0.5rem 0.3rem; } }
+
+/* Listes de liens : pastille d'accent à gauche, lecture plus douce */
+.liste-liens a > span:first-child strong, .liste-liens a > span:first-child { font-weight: 560; }
+.liste-liens small { color: var(--discret); font-weight: 400; }
+
+/* Détails repliables et aides */
+details > summary { cursor: pointer; font-weight: 600; }
+details > summary::marker { color: var(--accent); }
+.vide { text-align: center; padding: 2rem 1rem; background: var(--surface); border: 1px dashed var(--bordure); border-radius: var(--rayon); }
+
+/* Liens de retour ("← Argent") discrets */
+.contenu > p:first-child > a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
+.contenu > p:first-child > a:hover { text-decoration: underline; }
+
+/* Déconnexion et zones sensibles */
+.deconnexion { padding-top: 0.5rem; }
