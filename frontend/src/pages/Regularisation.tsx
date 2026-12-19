@@ -30,6 +30,19 @@ type Regularisation = {
   methode: string;
 };
 
+/** Part du loyer à rembourser déjà couverte (0 à 100). */
+const pourcentage = (paye: string, du: string) => (Number(du) > 0 ? Math.min(100, Math.round((Number(paye) / Number(du)) * 100)) : 100);
+
+function Avancement({ paye, du, libelle }: { paye: string; du: string; libelle: string }) {
+  const p = pourcentage(paye, du);
+  return (
+    <div className="avancement" role="img" aria-label={`${libelle} : ${p} %`}>
+      <span className={`avancement-barre${p < 100 ? " partiel" : ""}`} style={{ width: `${p}%` }} />
+      <span className="avancement-texte" aria-hidden="true">{p} % remboursé</span>
+    </div>
+  );
+}
+
 export default function Regularisation() {
   const { donnees: r, erreur, chargement, recharger } = useApi<Regularisation>("/api/conciergerie/regularisation");
   return (
@@ -49,6 +62,7 @@ export default function Regularisation() {
             <section className="carte carte-forte" aria-label="Montant à régulariser">
               <h2>Commission prise en trop</h2>
               <p className="chiffre-cle"><Montant valeur={r.totaux.ecart} /></p>
+              <Avancement paye={r.totaux.loyer} du={r.totaux.loyer_du} libelle="Loyer remboursé depuis le début" />
               <dl className="details">
                 <dt>Commission prise (comptes rendus)</dt><dd><Montant valeur={r.totaux.commission_prise} /></dd>
                 <dt>Commission après remboursement du loyer</dt><dd><Montant valeur={r.totaux.commission_recalculee} /></dd>
@@ -71,6 +85,7 @@ export default function Regularisation() {
                     <Link to={`/comptes-rendus/${l.statement_id}`}><strong>Compte rendu n°{l.numero}</strong></Link>
                     <span className="discret">{formaterDate(l.periode_debut)} → {formaterDate(l.periode_fin)}</span>
                   </div>
+                  <Avancement paye={l.loyer} du={l.a_payer} libelle={`Loyer remboursé au compte rendu n°${l.numero}`} />
                   <dl className="details">
                     <dt>Reste du compte rendu précédent</dt><dd><Montant valeur={l.reste_avant} /></dd>
                     <dt>+ Loyer et charges échus</dt><dd><Montant valeur={l.loyer_du} /></dd>
