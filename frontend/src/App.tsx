@@ -1,35 +1,38 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
+import ErreurEcran from "./components/ErreurEcran";
 import { BoutonAjout, NavigationPrincipale } from "./components/Navigation";
 import { Notifications } from "./components/Notifications";
 import { Squelette } from "./components/ui";
 import { api, definirJetonCsrf } from "./lib/api";
 import { LectureSeule, PAGES_PROPRIETAIRE, type Session } from "./lib/session";
-import Acces from "./pages/Acces";
-import Accueil from "./pages/Accueil";
-import Argent from "./pages/Argent";
-import Controle from "./pages/Controle";
-import CompteRendu from "./pages/CompteRendu";
-import ComptesRendus from "./pages/ComptesRendus";
-import Connexion from "./pages/Connexion";
-import Depense from "./pages/Depense";
-import Depenses from "./pages/Depenses";
-import NouveauCompteRendu from "./pages/NouveauCompteRendu";
-import Parametres from "./pages/Parametres";
-import Anomalies from "./pages/Anomalies";
-import Contrat from "./pages/Contrat";
-import Exports from "./pages/Exports";
-import Imports from "./pages/Imports";
-import Internet from "./pages/Internet";
-import RapportMensuel from "./pages/RapportMensuel";
-import Regularisation from "./pages/Regularisation";
-import Rapprochement from "./pages/Rapprochement";
-import Presence from "./pages/Presence";
-import Reservations from "./pages/Reservations";
-import PageSante from "./pages/Sante";
-import TableauDeBord from "./pages/TableauDeBord";
-import Versements from "./pages/Versements";
+
+// Chaque écran est chargé à sa première visite : l'ouverture de l'application télécharge moins de code
+const Acces = lazy(() => import("./pages/Acces"));
+const Accueil = lazy(() => import("./pages/Accueil"));
+const Argent = lazy(() => import("./pages/Argent"));
+const Controle = lazy(() => import("./pages/Controle"));
+const CompteRendu = lazy(() => import("./pages/CompteRendu"));
+const ComptesRendus = lazy(() => import("./pages/ComptesRendus"));
+const Connexion = lazy(() => import("./pages/Connexion"));
+const Depense = lazy(() => import("./pages/Depense"));
+const Depenses = lazy(() => import("./pages/Depenses"));
+const NouveauCompteRendu = lazy(() => import("./pages/NouveauCompteRendu"));
+const Parametres = lazy(() => import("./pages/Parametres"));
+const Anomalies = lazy(() => import("./pages/Anomalies"));
+const Contrat = lazy(() => import("./pages/Contrat"));
+const Exports = lazy(() => import("./pages/Exports"));
+const Imports = lazy(() => import("./pages/Imports"));
+const Internet = lazy(() => import("./pages/Internet"));
+const RapportMensuel = lazy(() => import("./pages/RapportMensuel"));
+const Regularisation = lazy(() => import("./pages/Regularisation"));
+const Rapprochement = lazy(() => import("./pages/Rapprochement"));
+const Presence = lazy(() => import("./pages/Presence"));
+const Reservations = lazy(() => import("./pages/Reservations"));
+const PageSante = lazy(() => import("./pages/Sante"));
+const TableauDeBord = lazy(() => import("./pages/TableauDeBord"));
+const Versements = lazy(() => import("./pages/Versements"));
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -64,6 +67,7 @@ export default function App() {
     <LectureSeule.Provider value={lecteur}>
     <Notifications>
     <BrowserRouter>
+      <a className="lien-evitement" href="#contenu">Aller au contenu</a>
       <header className="entete">
         <strong>Mon Airbnb</strong>
         <span className="discret">Zogbo</span>
@@ -74,7 +78,9 @@ export default function App() {
           {dernierJour ? `, jusqu'au ${dernierJour}` : ""}
         </p>
       )}
-      <main className="contenu">
+      <main className="contenu" id="contenu" tabIndex={-1}>
+        <ErreurEcran>
+        <Suspense fallback={<Squelette lignes={4} />}>
         <Routes>
           <Route path="/" element={<Accueil />} />
           <Route path="/argent" element={<Argent />} />
@@ -101,6 +107,8 @@ export default function App() {
           <Route path="/parametres" element={<Parametres utilisateur={session.username} onDeconnexion={deconnecter} />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
+        </Suspense>
+        </ErreurEcran>
       </main>
       {!lecteur && <BoutonAjout />}
       <NavigationPrincipale />
