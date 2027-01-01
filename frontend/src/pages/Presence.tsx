@@ -1,7 +1,7 @@
 import { type ChangeEvent, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Badge, Champ, Erreur, Etat } from "../components/ui";
+import { Badge, Champ, Erreur, Etat, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { aujourdhui, formaterDate } from "../lib/format";
 import { useApi } from "../lib/useApi";
@@ -165,12 +165,8 @@ export default function Presence() {
 
   return (
     <>
-      <p><Link to="/parametres">← Plus</Link></p>
-      <h1>Présence</h1>
-      <p className="discret">
-        Jours de passage enregistrés par la caméra du palier, saisis à partir des captures du calendrier Tapo (le 1er
-        et le 15 du mois). Solution d'attente avant la serrure Nuki. Ce sont des indices, pas des preuves.
-      </p>
+      <PageHeader titre="Présence" retour={{ vers: "/parametres", libelle: "Plus" }}
+        description="Jours de passage enregistrés par la caméra du palier, saisis à partir des captures du calendrier Tapo (le 1er et le 15 du mois). Solution d'attente avant la serrure Nuki. Ce sont des indices, pas des preuves." />
       <Champ libelle="Mois"><input type="month" value={mois} onChange={(e) => e.target.value && setMois(e.target.value)} /></Champ>
 
       {enCours ? <Validation capture={enCours} onFini={actualiser} /> : <Ajout mois={mois} onDepose={setEnCours} />}

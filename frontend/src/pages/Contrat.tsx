@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Champ, Erreur, Etat, Montant } from "../components/ui";
+import { Champ, Erreur, Etat, Montant, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate } from "../lib/format";
 import { depuisCentimes, versCentimes } from "../lib/montants";
@@ -100,8 +100,8 @@ export default function Contrat() {
 
   return (
     <>
-      <p><Link to="/parametres">← Plus</Link></p>
-      <h1>Contrat de conciergerie</h1>
+      <PageHeader titre="Contrat de conciergerie" retour={{ vers: "/parametres", libelle: "Plus" }}
+        description="Conditions en vigueur, commission, délais et avenants." />
       <Etat chargement={chargement} erreur={erreur} onReessayer={recharger} vide={c === null && "Aucun contrat enregistré."}>
         {c && actuelle && (
           <>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import FormulaireDepense from "../components/FormulaireDepense";
-import { Badge, Etat, Montant } from "../components/ui";
+import { Badge, Etat, Montant, PageHeader } from "../components/ui";
 import { formaterDate, STATUTS_DEPENSE } from "../lib/format";
 import type { Categorie, Depense } from "../lib/types";
 import { api } from "../lib/api";
@@ -51,10 +51,9 @@ export default function Depenses() {
 
   return (
     <>
-      <div className="ligne-titre">
-        <h1>Dépenses</h1>
-        {!lecteur && <button onClick={() => setCreation(!creation)}>{creation ? "Fermer" : "+ Nouvelle"}</button>}
-      </div>
+      <PageHeader titre="Dépenses" actions={!lecteur && (
+        <button onClick={() => setCreation(!creation)}>{creation ? "Fermer" : "+ Nouvelle"}</button>
+      )} />
       {creation && (
         <section className="carte">
           <FormulaireDepense onEnregistre={() => { setCreation(false); recharger(); }} />

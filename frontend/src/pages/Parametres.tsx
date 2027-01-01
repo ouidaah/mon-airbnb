@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 
-import { Badge, Champ, Erreur, ListeLiens } from "../components/ui";
+import { Badge, Champ, Erreur, ListeLiens, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate, NATURES } from "../lib/format";
 import type { Categorie, Fournisseur } from "../lib/types";
@@ -211,7 +211,7 @@ export default function Parametres({ utilisateur, onDeconnexion }: { utilisateur
   const lecteur = useLectureSeule();
   return (
     <>
-      <h1>Réglages</h1>
+      <PageHeader titre="Réglages" description="Votre compte, vos préférences et les intégrations." />
       <ListeLiens titre="Accès et sécurité" liens={[
         { vers: "/acces", libelle: "Accès du cabinet", aide: "Comptes en lecture seule", masque: lecteur },
         { vers: "/sante", libelle: "Santé de l'application", aide: "Sauvegardes, tâches, notifications", masque: lecteur },

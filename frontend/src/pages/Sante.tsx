@@ -1,6 +1,4 @@
-import { Link } from "react-router-dom";
-
-import { Badge, Etat } from "../components/ui";
+import { Badge, Etat, PageHeader } from "../components/ui";
 import { useApi } from "../lib/useApi";
 
 type Tache = { cle: string; libelle: string; etat: string; derniere: string | null; message: string | null };
@@ -30,9 +28,8 @@ export default function PageSante() {
   const { donnees: s, erreur, chargement, recharger } = useApi<Sante>("/api/sante");
   return (
     <>
-      <p><Link to="/parametres">← Plus</Link></p>
-      <h1>Santé de l'application</h1>
-      <p className="discret">Tâches automatiques du serveur. Un échec vous est signalé par e-mail (à vous seul).</p>
+      <PageHeader titre="Santé de l'application" retour={{ vers: "/parametres", libelle: "Plus" }}
+        description="Tâches automatiques du serveur. Un échec vous est signalé par e-mail (à vous seul)." />
       <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}>
         {s && (
           <>

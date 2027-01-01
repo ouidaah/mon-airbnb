@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-import { Etat, Fiabilite, Montant, Squelette } from "../components/ui";
+import { Etat, Fiabilite, Montant, PageHeader, Squelette } from "../components/ui";
 import WidgetEcarts from "../components/WidgetEcarts";
 import { formaterDate } from "../lib/format";
 import type { CompteRendu, Solde } from "../lib/types";
@@ -68,8 +68,7 @@ export default function Accueil() {
 
   return (
     <>
-      <p className="discret surtitre">{aujourdhuiEnToutesLettres()} · Zogbo</p>
-      <h1>Aujourd'hui</h1>
+      <PageHeader titre="Aujourd'hui" surTitre={`${aujourdhuiEnToutesLettres()} · Zogbo`} />
 
       <section aria-labelledby="a-traiter">
         <div className="ligne-titre">

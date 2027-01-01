@@ -2,7 +2,7 @@ import { type FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 
 import Calendrier from "../components/Calendrier";
-import { Badge, Champ, Erreur, Etat, Montant } from "../components/ui";
+import { Badge, Champ, Erreur, Etat, Montant, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate, MOUVEMENTS, SOURCES } from "../lib/format";
 import { depuisCentimes, versCentimes } from "../lib/montants";
@@ -89,10 +89,9 @@ export default function Reservations() {
 
   return (
     <>
-      <div className="ligne-titre">
-        <h1>Séjours</h1>
-        {!lecteur && <button onClick={() => setCreation(!creation)}>{creation ? "Fermer" : "+ Nouveau"}</button>}
-      </div>
+      <PageHeader titre="Séjours" description="Calendrier d'occupation et séjours déclarés." actions={!lecteur && (
+        <button onClick={() => setCreation(!creation)}>{creation ? "Fermer" : "+ Nouveau"}</button>
+      )} />
       <div className="onglets" role="tablist">
         <button role="tab" aria-selected={vue === "calendrier"} className={vue === "calendrier" ? "" : "secondaire"} onClick={() => setVue("calendrier")}>Calendrier</button>
         <button role="tab" aria-selected={vue === "liste"} className={vue === "liste" ? "" : "secondaire"} onClick={() => setVue("liste")}>Liste</button>

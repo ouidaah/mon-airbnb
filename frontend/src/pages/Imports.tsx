@@ -1,7 +1,7 @@
 import { type ChangeEvent, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Badge, Erreur, Etat } from "../components/ui";
+import { Badge, Erreur, Etat, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate } from "../lib/format";
 import { formaterMontant } from "../lib/montants";
@@ -113,12 +113,8 @@ export default function Imports() {
 
   return (
     <>
-      <p><Link to="/parametres">← Plus</Link></p>
-      <h1>Import Airbnb</h1>
-      <p className="discret">
-        Dans Airbnb : Réservations → Exporter (CSV). Déposez le fichier tel quel, sans l'ouvrir dans Excel.
-        Vous verrez ce qui va changer avant de confirmer ; réimporter le même fichier ne crée aucun doublon.
-      </p>
+      <PageHeader titre="Import Airbnb" retour={{ vers: "/parametres", libelle: "Plus" }}
+        description="Dans Airbnb : Réservations → Exporter (CSV). Déposez le fichier tel quel, sans l'ouvrir dans Excel. Vous verrez ce qui va changer avant de confirmer ; réimporter le même fichier ne crée aucun doublon." />
       <label className="bouton">
         {envoi ? "Analyse…" : "Choisir le fichier CSV"}
         <input type="file" accept=".csv,text/csv" onChange={deposer} hidden disabled={envoi} />
