@@ -7,6 +7,7 @@ import { useApi } from "../lib/useApi";
 import { Badge, Champ, Erreur, Etat } from "./ui";
 import { useLectureSeule } from "../lib/session";
 import { useNotifier } from "./Notifications";
+import { useEnvoi } from "../lib/useEnvoi";
 
 type Jour = {
   date: string;
@@ -49,9 +50,12 @@ function NouveauBlocage({ onCree }: { onCree: () => void }) {
   const [reprise, setReprise] = useState("");
   const [motif, setMotif] = useState("usage_proprietaire");
   const [erreur, setErreur] = useState<string | null>(null);
+  const { envoi, garder } = useEnvoi();
   const soumettre = async (e: FormEvent) => {
     e.preventDefault();
     setErreur(null);
+    const liberer = garder();
+    if (!liberer) return;
     try {
       await api("/api/blocages", { methode: "POST", corps: { start_date: debut, end_date: reprise, reason: motif } });
       setDebut("");
@@ -59,6 +63,8 @@ function NouveauBlocage({ onCree }: { onCree: () => void }) {
       onCree();
     } catch (err) {
       setErreur((err as Error).message);
+    } finally {
+      liberer();
     }
   };
   return (
@@ -71,7 +77,7 @@ function NouveauBlocage({ onCree }: { onCree: () => void }) {
         </select>
       </Champ>
       <Erreur message={erreur} />
-      <button type="submit">Bloquer ces dates</button>
+      <button type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : "Bloquer ces dates"}</button>
     </form>
   );
 }

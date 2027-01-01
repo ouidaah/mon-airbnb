@@ -9,6 +9,7 @@ import type { Depense as D, DocumentJustificatif } from "../lib/types";
 import { useApi } from "../lib/useApi";
 import { useLectureSeule } from "../lib/session";
 import { useNotifier } from "../components/Notifications";
+import { useEnvoi } from "../lib/useEnvoi";
 
 type Historique = { at: string; action: string; avant: Record<string, unknown> | null; apres: Record<string, unknown> | null };
 
@@ -44,8 +45,11 @@ export default function Depense() {
     e.target.value = "";
   };
 
+  const { envoi, garder } = useEnvoi();
   const annuler = async () => {
     if (!d) return;
+    const liberer = garder();
+    if (!liberer) return;
     try {
       await api(`/api/depenses/${d.id}/annuler`, { methode: "POST", corps: { motif } });
       setMotif("");
@@ -53,6 +57,8 @@ export default function Depense() {
       notifier("Dépense annulée");
     } catch (err) {
       setErreurAction((err as Error).message);
+    } finally {
+      liberer();
     }
   };
 
@@ -112,7 +118,7 @@ export default function Depense() {
               <h2>Annuler cette dépense</h2>
               <p className="discret">Elle restera visible, avec son motif, mais ne comptera plus dans les totaux.</p>
               <input aria-label="Motif d'annulation" placeholder="Motif (obligatoire)" value={motif} onChange={(e) => setMotif(e.target.value)} />
-              <button className="danger" disabled={motif.trim().length < 3} onClick={annuler}>Annuler la dépense</button>
+              <button className="danger" disabled={envoi || motif.trim().length < 3} onClick={annuler}>{envoi ? "Annulation…" : "Annuler la dépense"}</button>
             </section>
           )}
 

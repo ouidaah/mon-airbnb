@@ -8,6 +8,7 @@ import type { Versement } from "../lib/types";
 import { useApi } from "../lib/useApi";
 import { useLectureSeule } from "../lib/session";
 import { useNotifier } from "../components/Notifications";
+import { useEnvoi } from "../lib/useEnvoi";
 
 const MOYENS: Record<string, string> = { virement: "Virement", especes: "Espèces", mobile_money: "Mobile Money", cheque: "Chèque", autre: "Autre" };
 
@@ -22,11 +23,14 @@ export default function Versements() {
   const [notes, setNotes] = useState("");
   const [erreurSaisie, setErreurSaisie] = useState<string | null>(null);
 
+  const { envoi, garder } = useEnvoi();
   const soumettre = async (e: FormEvent) => {
     e.preventDefault();
     setErreurSaisie(null);
     const c = versCentimes(montant);
     if (c === null || c <= 0n) return setErreurSaisie("Montant invalide.");
+    const liberer = garder();
+    if (!liberer) return;
     try {
       await api("/api/versements", {
         methode: "POST",
@@ -40,6 +44,8 @@ export default function Versements() {
       notifier("Versement enregistré");
     } catch (err) {
       setErreurSaisie((err as Error).message);
+    } finally {
+      liberer();
     }
   };
 
@@ -58,7 +64,7 @@ export default function Versements() {
         <Champ libelle="Référence (facultatif)"><input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} /></Champ>
         <Champ libelle="Notes"><input value={notes} onChange={(e) => setNotes(e.target.value)} /></Champ>
         <Erreur message={erreurSaisie} />
-        <button type="submit">Enregistrer le versement</button>
+        <button type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : "Enregistrer le versement"}</button>
       </form>}
       <Etat chargement={chargement} erreur={erreur} onReessayer={recharger} vide={donnees?.length === 0 && "Aucun versement reçu à ce jour."}>
         <ul className="lignes carte">

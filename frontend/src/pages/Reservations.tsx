@@ -10,6 +10,7 @@ import type { Reservation } from "../lib/types";
 import { useApi } from "../lib/useApi";
 import { useLectureSeule } from "../lib/session";
 import { useNotifier } from "../components/Notifications";
+import { useEnvoi } from "../lib/useEnvoi";
 
 type Mvt = { kind: string; amount: string };
 
@@ -22,9 +23,12 @@ function NouvelleReservation({ onEnregistre }: { onEnregistre: () => void }) {
   const [mouvements, setMouvements] = useState<Mvt[]>([{ kind: "hebergement", amount: "" }]);
   const [erreur, setErreur] = useState<string | null>(null);
 
+  const { envoi, garder } = useEnvoi();
   const soumettre = async (e: FormEvent) => {
     e.preventDefault();
     setErreur(null);
+    const liberer = garder();
+    if (!liberer) return;
     try {
       const mvts = mouvements.filter((m) => m.amount.trim()).map((m) => {
         const c = versCentimes(m.amount);
@@ -39,6 +43,8 @@ function NouvelleReservation({ onEnregistre }: { onEnregistre: () => void }) {
       onEnregistre();
     } catch (err) {
       setErreur((err as Error).message);
+    } finally {
+      liberer();
     }
   };
 
@@ -69,7 +75,7 @@ function NouvelleReservation({ onEnregistre }: { onEnregistre: () => void }) {
         <button type="button" className="secondaire" onClick={() => setMouvements([...mouvements, { kind: "frais_service_hote", amount: "" }])}>+ Montant</button>
       </fieldset>
       <Erreur message={erreur} />
-      <button type="submit">Enregistrer le séjour</button>
+      <button type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : "Enregistrer le séjour"}</button>
     </form>
   );
 }

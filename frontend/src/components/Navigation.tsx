@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent as EvenementClavier, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 
 // Navigation en 5 espaces nommés en clair. Chaque onglet reste allumé sur tous les écrans qu'il regroupe.
@@ -47,7 +47,21 @@ export function BoutonAjout() {
   const [ouvert, setOuvert] = useState(false);
   const { pathname } = useLocation();
   const conteneur = useRef<HTMLDivElement>(null);
+  const bouton = useRef<HTMLButtonElement>(null);
   useEffect(() => setOuvert(false), [pathname]);
+  // À l'ouverture, le premier choix prend le focus ; les flèches parcourent le menu, Échap le ferme et rend le focus au « + »
+  useEffect(() => {
+    if (ouvert) conteneur.current?.querySelector<HTMLAnchorElement>("#menu-ajout a")?.focus();
+  }, [ouvert]);
+  const naviguer = (e: EvenementClavier<HTMLUListElement>) => {
+    const liens = Array.from(e.currentTarget.querySelectorAll<HTMLAnchorElement>("a"));
+    const i = liens.indexOf(document.activeElement as HTMLAnchorElement);
+    const cible = e.key === "ArrowDown" ? liens[(i + 1) % liens.length]
+      : e.key === "ArrowUp" ? liens[(i - 1 + liens.length) % liens.length]
+      : e.key === "Home" ? liens[0] : e.key === "End" ? liens[liens.length - 1] : null;
+    if (cible) { e.preventDefault(); cible.focus(); }
+    if (e.key === "Escape") { setOuvert(false); bouton.current?.focus(); }
+  };
   useEffect(() => {
     if (!ouvert) return;
     const fermer = (e: MouseEvent | KeyboardEvent) => {
@@ -64,13 +78,13 @@ export function BoutonAjout() {
   return (
     <div className="ajout" ref={conteneur}>
       {ouvert && (
-        <ul className="ajout-menu" id="menu-ajout">
+        <ul className="ajout-menu" id="menu-ajout" onKeyDown={naviguer}>
           <li><Link to="/depenses?nouvelle=1">Nouvelle dépense</Link></li>
           <li><Link to="/versements">Versement reçu</Link></li>
           <li><Link to="/comptes-rendus/nouveau">Compte rendu de la conciergerie</Link></li>
         </ul>
       )}
-      <button className="ajout-bouton" aria-label="Ajouter" aria-expanded={ouvert} aria-controls="menu-ajout"
+      <button ref={bouton} className="ajout-bouton" aria-label="Ajouter" aria-expanded={ouvert} aria-controls="menu-ajout"
         onClick={() => setOuvert(!ouvert)}>
         <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" {...trait} strokeWidth={2.4}>
           <path d={ouvert ? "M6 6l12 12M18 6L6 18" : "M12 5v14M5 12h14"} />

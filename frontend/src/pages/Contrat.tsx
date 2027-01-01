@@ -8,6 +8,7 @@ import { depuisCentimes, versCentimes } from "../lib/montants";
 import { useApi } from "../lib/useApi";
 import { useLectureSeule } from "../lib/session";
 import { useNotifier } from "../components/Notifications";
+import { useEnvoi } from "../lib/useEnvoi";
 
 type Version = {
   effective_from: string;
@@ -58,9 +59,12 @@ export default function Contrat() {
   const [erreurForm, setErreurForm] = useState<string | null>(null);
   const maj = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
+  const { envoi, garder } = useEnvoi();
   const soumettre = async (e: FormEvent) => {
     e.preventDefault();
     setErreurForm(null);
+    const liberer = garder();
+    if (!liberer) return;
     try {
       const taux = tauxDepuisPourcent(f.taux);
       if (taux === null) throw new Error("Taux de commission entre 0 et 100 %.");
@@ -79,6 +83,8 @@ export default function Contrat() {
       notifier("Avenant enregistré");
     } catch (err) {
       setErreurForm((err as Error).message);
+    } finally {
+      liberer();
     }
   };
 
@@ -127,7 +133,7 @@ export default function Contrat() {
                 {loyerDeduit && <Champ libelle="Loyer déduit à partir du" aide="Vide : dès le début ; avant cette date, le loyer fait partie de l'investissement"><input type="date" value={f.loyerDepuis} onChange={maj("loyerDepuis")} /></Champ>}
                 <Champ libelle="Motif (ex. avenant du …)"><input value={f.motif} onChange={maj("motif")} required minLength={3} /></Champ>
                 <Erreur message={erreurForm} />
-                <button type="submit">Enregistrer l'avenant</button>
+                <button type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : "Enregistrer l'avenant"}</button>
                 <button type="button" className="secondaire" onClick={() => setOuvert(false)}>Abandonner</button>
               </form>
             )}
