@@ -4,6 +4,33 @@ import { Link } from "react-router-dom";
 import { equivalentEuros, formaterMontant } from "../lib/montants";
 import { useEuros } from "../lib/preferences";
 
+/**
+ * En-tête commun aux écrans : un titre explicite, un contexte court et, si besoin,
+ * une action principale alignée à droite. Les pages peuvent ainsi garder le même
+ * rythme vertical sans dupliquer les styles de leurs `h1`.
+ */
+export function PageHeader({ titre, description, surTitre, actions, retour }: {
+  titre: string;
+  description?: ReactNode;
+  surTitre?: ReactNode;
+  actions?: ReactNode;
+  retour?: { vers: string; libelle: string };
+}) {
+  return (
+    <header className="page-entete">
+      {retour && <Link className="lien-retour" to={retour.vers}>← {retour.libelle}</Link>}
+      <div className="page-entete-ligne">
+        <div className="page-entete-texte">
+          {surTitre && <p className="surtitre">{surTitre}</p>}
+          <h1>{titre}</h1>
+          {description && <p className="page-description">{description}</p>}
+        </div>
+        {actions && <div className="page-actions">{actions}</div>}
+      </div>
+    </header>
+  );
+}
+
 /** Montant en FCFA, suivi de son équivalent en euros (parité fixe) sauf si l'option est désactivée. */
 export function Montant({ valeur, devise = "XOF" }: { valeur: string | null | undefined; devise?: string }) {
   const euros = useEuros();

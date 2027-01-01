@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Badge, Etat, Montant } from "../components/ui";
+import { Badge, Etat, Montant, PageHeader } from "../components/ui";
 import { formaterMontant } from "../lib/montants";
 import { useApi } from "../lib/useApi";
 
@@ -41,13 +41,12 @@ export default function RapportMensuel() {
 
   return (
     <>
-      <p><Link to="/parametres">← Plus</Link></p>
-      <h1>Rapport mensuel</h1>
+      <PageHeader titre="Rapport mensuel" retour={{ vers: "/parametres", libelle: "Plus" }}
+        description="Le rapport du mois écoulé vous est aussi envoyé par e-mail le 15 de chaque mois." />
       <div className="filtres">
         <input type="month" aria-label="Mois du rapport" value={mois} onChange={(e) => e.target.value && setMois(e.target.value)} />
         <a className="bouton" href={`/api/rapports/mensuel.pdf?mois=${mois}`}>Télécharger le PDF</a>
       </div>
-      <p className="discret">Le rapport du mois écoulé vous est aussi envoyé par e-mail le 15 de chaque mois.</p>
       <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}>
         {r && (
           <>

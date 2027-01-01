@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
-import { Champ, Erreur, Montant } from "../components/ui";
+import { Champ, Erreur, Montant, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { SOURCES } from "../lib/format";
 import { appliquerTaux, depuisCentimes, somme, versCentimes } from "../lib/montants";
@@ -78,9 +78,8 @@ export default function NouveauCompteRendu() {
 
   return (
     <>
-      <p><Link to="/comptes-rendus">← Comptes rendus</Link></p>
-      <h1>Saisir un compte rendu</h1>
-      <p className="discret">Recopiez les chiffres <strong>tels qu'écrits</strong> par la conciergerie, même s'ils semblent faux : l'application signalera les écarts.</p>
+      <PageHeader titre="Saisir un compte rendu" retour={{ vers: "/comptes-rendus", libelle: "Comptes rendus" }}
+        description="Recopiez les chiffres tels qu'écrits par la conciergerie, même s'ils semblent faux : l'application signalera les écarts." />
       <form onSubmit={soumettre}>
         <section className="carte grille-champs">
           <Champ libelle="Numéro" aide={dernier ? `Dernier saisi : n°${dernier.number}` : undefined}>

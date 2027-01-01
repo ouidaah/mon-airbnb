@@ -67,7 +67,7 @@ export function BarresMensuelles({ titre, series, donnees, unite = "XOF" }: {
         <strong>{titre}</strong>
         {series.length > 1 && (
           <span className="legende">
-            {series.map((s) => <span key={s.cle}><i className={`pastille ${s.classe}`} aria-hidden="true" />{s.libelle}</span>)}
+            {series.map((s) => <span key={s.cle}><i className={`pastille-graphique ${s.classe}`} aria-hidden="true" />{s.libelle}</span>)}
           </span>
         )}
       </figcaption>
@@ -96,17 +96,19 @@ export function BarresMensuelles({ titre, series, donnees, unite = "XOF" }: {
       </svg>
       <details>
         <summary>Voir le tableau</summary>
-        <table>
-          <thead><tr><th>Mois</th>{series.map((s) => <th key={s.cle}>{s.libelle}</th>)}</tr></thead>
-          <tbody>
-            {donnees.map((p) => (
-              <tr key={p.mois}>
-                <td>{libelleMois(p.mois, true)}{p.couverture !== "complet" ? " *" : ""}</td>
-                {series.map((s) => <td key={s.cle}>{afficher(p[s.cle])}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Mois</th>{series.map((s) => <th key={s.cle}>{s.libelle}</th>)}</tr></thead>
+            <tbody>
+              {donnees.map((p) => (
+                <tr key={p.mois}>
+                  <td>{libelleMois(p.mois, true)}{p.couverture !== "complet" ? " *" : ""}</td>
+                  {series.map((s) => <td key={s.cle}>{afficher(p[s.cle])}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </details>
     </figure>
   );

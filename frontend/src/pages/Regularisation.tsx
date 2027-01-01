@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 
 import BoutonsPdf from "../components/BoutonsPdf";
-import { Badge, Etat, Montant } from "../components/ui";
+import { Badge, Etat, Montant, PageHeader } from "../components/ui";
 import { formaterDate } from "../lib/format";
 import { useApi } from "../lib/useApi";
 
@@ -36,9 +36,10 @@ const pourcentage = (paye: string, du: string) => (Number(du) > 0 ? Math.min(100
 function Avancement({ paye, du, libelle }: { paye: string; du: string; libelle: string }) {
   const p = pourcentage(paye, du);
   return (
-    <div className="avancement" role="img" aria-label={`${libelle} : ${p} %`}>
-      <span className={`avancement-barre${p < 100 ? " partiel" : ""}`} style={{ width: `${p}%` }} />
-      <span className="avancement-texte" aria-hidden="true">{p} % remboursé</span>
+    <div className="avancement">
+      <progress className={`avancement-jauge${p < 100 ? " partiel" : ""}`} value={p} max={100}
+        aria-label={`${libelle} : ${p} %`} />
+      <span className="avancement-texte">{p} % remboursé</span>
     </div>
   );
 }
@@ -47,14 +48,8 @@ export default function Regularisation() {
   const { donnees: r, erreur, chargement, recharger } = useApi<Regularisation>("/api/conciergerie/regularisation");
   return (
     <>
-      <p><Link to="/argent">← Argent</Link></p>
-      <h1>Régularisation de la commission</h1>
-      <p className="discret">
-        Le loyer et les charges locatives sont des charges de l'appartement (article 5 du contrat). Ils se comptent en
-        mois entiers, dus le 5 de chaque mois, sans prorata : les entrées les remboursent en premier, le manque est
-        reporté au compte rendu suivant, et la commission de 20 % ne porte que sur ce qui reste. Ce calcul sert de base
-        de discussion : ce n'est pas un avis juridique.
-      </p>
+      <PageHeader titre="Régularisation de la commission" retour={{ vers: "/argent", libelle: "Argent" }}
+        description="Le loyer et les charges locatives sont des charges de l'appartement (article 5 du contrat). Ils se comptent en mois entiers, dus le 5 de chaque mois, sans prorata : les entrées les remboursent en premier, le manque est reporté au compte rendu suivant, et la commission de 20 % ne porte que sur ce qui reste. Ce calcul sert de base de discussion : ce n'est pas un avis juridique." />
       <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}
         vide={r?.applicable === false && "Le contrat ne prévoit pas la déduction du loyer (voir Contrat de conciergerie)."}>
         {r && (

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-import { Badge, Etat, Montant } from "../components/ui";
+import { Badge, Etat, Montant, PageHeader } from "../components/ui";
 import { formaterDate } from "../lib/format";
 import type { CompteRendu } from "../lib/types";
 import { useApi } from "../lib/useApi";
@@ -12,11 +12,8 @@ export default function ComptesRendus() {
 
   return (
     <>
-      <div className="ligne-titre">
-        <h1>Comptes rendus</h1>
-        {!lecteur && <Link to="/comptes-rendus/nouveau" className="bouton">+ Saisir</Link>}
-      </div>
-      <p className="discret">Montants tels que déclarés par la conciergerie, recalculés par l'application.</p>
+      <PageHeader titre="Comptes rendus" description="Montants déclarés par la conciergerie et recalculés par l'application."
+        actions={!lecteur && <Link to="/comptes-rendus/nouveau" className="bouton">+ Saisir</Link>} />
       <Etat chargement={chargement} erreur={erreur} onReessayer={recharger} vide={donnees?.length === 0 && "Aucun compte rendu."}>
         <ul className="liste">
           {[...(donnees ?? [])].reverse().map((c) => (

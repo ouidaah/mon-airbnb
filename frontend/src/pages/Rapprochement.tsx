@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Badge, Etat, Montant } from "../components/ui";
+import { Badge, Etat, Montant, PageHeader } from "../components/ui";
 import { formaterDate } from "../lib/format";
 import { useApi } from "../lib/useApi";
 import { useLectureSeule } from "../lib/session";
@@ -40,11 +40,9 @@ export default function Rapprochement() {
 
   return (
     <>
-      <h1>Contrôle Airbnb</h1>
-      <p className="discret">
-        Séjour par séjour : ce que dit Airbnb (export importé) et ce que déclare la conciergerie. Conversion de contrôle
-        à la parité fixe ({r?.parite ?? "1 € = 655,957 FCFA"}). Ce sont des points à vérifier, pas des conclusions.
-      </p>
+      <PageHeader titre="Contrôle Airbnb" description={
+        `Séjour par séjour : ce que dit Airbnb (export importé) et ce que déclare la conciergerie. Conversion de contrôle à la parité fixe (${r?.parite ?? "1 € = 655,957 FCFA"}). Ce sont des points à vérifier, pas des conclusions.`
+      } />
       <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}
         vide={r?.imports === 0 && "Aucun export Airbnb importé pour l'instant."}>
         {r && (

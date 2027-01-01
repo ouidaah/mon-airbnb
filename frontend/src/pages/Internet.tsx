@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Badge, Erreur, Etat, Montant } from "../components/ui";
+import { Badge, Erreur, Etat, Montant, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate } from "../lib/format";
 import { useApi } from "../lib/useApi";
@@ -52,12 +52,8 @@ export default function Internet() {
 
   return (
     <>
-      <p><Link to="/parametres">← Plus</Link></p>
-      <h1>Internet (Isocel)</h1>
-      <p className="discret">
-        Rechargements confirmés par Isocel dans votre messagerie, relevés chaque matin en lecture seule (aucun message
-        n'est modifié). Un e-mail prouve qu'un rechargement a eu lieu, pas qui l'a payé.
-      </p>
+      <PageHeader titre="Internet (Isocel)" retour={{ vers: "/parametres", libelle: "Plus" }}
+        description="Rechargements confirmés par Isocel dans votre messagerie, relevés chaque matin en lecture seule (aucun message n'est modifié). Un e-mail prouve qu'un rechargement a eu lieu, pas qui l'a payé." />
       <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}>
         {s && (
           <>

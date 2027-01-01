@@ -1,7 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router-dom";
-
-import { Badge, Champ, Erreur, Etat } from "../components/ui";
+import { Badge, Champ, Erreur, Etat, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate } from "../lib/format";
 import { useApi } from "../lib/useApi";
@@ -186,16 +184,11 @@ export default function Acces() {
 
   return (
     <>
-      <p><Link to="/parametres">← Plus</Link></p>
-      <div className="ligne-titre">
-        <h1>Accès du cabinet</h1>
-        {!creation && !identifiants && <button onClick={() => setCreation(true)}>+ Nouvel accès</button>}
-      </div>
-      <p className="discret">
-        Un cabinet d'audit ou comptable consulte l'application <strong>sans pouvoir rien modifier</strong>. Il ne voit
-        ni la présence (caméra) ni le relevé internet. Ses connexions, consultations et exports sont enregistrés au
-        journal. Vous recevez un e-mail à chaque création ou réactivation d'accès.
-      </p>
+      <PageHeader titre="Accès du cabinet" retour={{ vers: "/parametres", libelle: "Plus" }}
+        description="Un cabinet d'audit ou comptable consulte l'application sans pouvoir rien modifier. Il ne voit ni la présence (caméra) ni le relevé internet. Ses connexions, consultations et exports sont enregistrés au journal. Vous recevez un e-mail à chaque création ou réactivation d'accès."
+        actions={!creation && !identifiants && (
+          <button onClick={() => setCreation(true)}>+ Nouvel accès</button>
+        )} />
       {identifiants && <AfficheUneFois id={identifiants} onFerme={() => setIdentifiants(null)} />}
       {creation && !identifiants && (
         <Creation onCree={(id) => { setIdentifiants(id); setCreation(false); recharger(); }} />

@@ -2,7 +2,7 @@ import { type ChangeEvent, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import FormulaireDepense from "../components/FormulaireDepense";
-import { Badge, Erreur, Etat, Montant } from "../components/ui";
+import { Badge, Erreur, Etat, Montant, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate, MOYENS_PAIEMENT, STATUTS_DEPENSE } from "../lib/format";
 import type { Depense as D, DocumentJustificatif } from "../lib/types";
@@ -66,11 +66,8 @@ export default function Depense() {
     <Etat chargement={chargement} erreur={erreur} onReessayer={recharger}>
       {d && (
         <>
-          <p><Link to="/depenses">← Dépenses</Link></p>
-          <div className="ligne-titre">
-            <h1>{d.label}</h1>
-            <Badge ton={d.status === "annule" ? "neutre" : "ok"}>{STATUTS_DEPENSE[d.status]}</Badge>
-          </div>
+          <PageHeader titre={d.label} retour={{ vers: "/depenses", libelle: "Dépenses" }}
+            actions={<Badge ton={d.status === "annule" ? "neutre" : "ok"}>{STATUTS_DEPENSE[d.status]}</Badge>} />
           {d.status === "annule" && <p className="alerte">Annulée : {d.cancel_reason}</p>}
 
           {edition ? (

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { BarresHorizontales, BarresMensuelles, type PointMensuel } from "../components/Graphiques";
-import { Badge, Etat, Montant } from "../components/ui";
+import { Badge, Etat, Montant, PageHeader } from "../components/ui";
 import { formaterDate } from "../lib/format";
 import { formaterMontant, versCentimes } from "../lib/montants";
 import { useApi } from "../lib/useApi";
@@ -115,7 +115,7 @@ export default function TableauDeBord() {
 
   return (
     <>
-      <h1>Tableau de bord</h1>
+      <PageHeader titre="Tableau de bord" description="Vos revenus, charges et contrôles, mois par mois." />
       <div className="filtres">
         <select aria-label="Période" value={choix} onChange={(e) => setChoix(e.target.value)}>
           <option value="tout">Depuis la mise en location</option>

@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 
-import { Champ, Erreur, Etat, Montant } from "../components/ui";
+import { Champ, Erreur, Etat, Montant, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { aujourdhui, formaterDate } from "../lib/format";
 import { depuisCentimes, versCentimes } from "../lib/montants";
@@ -51,8 +51,9 @@ export default function Versements() {
 
   return (
     <>
-      <h1>Versements reçus de la conciergerie</h1>
-      {!lecteur && <p className="discret">Enregistrez chaque somme effectivement reçue (à vérifier sur votre relevé). Le solde dû se met à jour.</p>}
+      <PageHeader titre="Versements reçus de la conciergerie" description={lecteur
+        ? "Les sommes effectivement reçues de la conciergerie."
+        : "Enregistrez chaque somme reçue (à vérifier sur votre relevé). Le solde dû se met à jour."} />
       {!lecteur && <form onSubmit={soumettre} className="carte grille-champs">
         <Champ libelle="Date de réception"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Champ>
         <Champ libelle="Montant (FCFA)"><input inputMode="numeric" value={montant} onChange={(e) => setMontant(e.target.value)} required /></Champ>

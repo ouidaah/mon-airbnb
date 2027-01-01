@@ -1,5 +1,4 @@
-import { Link } from "react-router-dom";
-
+import { PageHeader } from "../components/ui";
 import { useLectureSeule } from "../lib/session";
 
 const JEUX = [
@@ -15,12 +14,8 @@ export default function Exports() {
   const lecteur = useLectureSeule();
   return (
     <>
-      <p><Link to="/parametres">← Plus</Link></p>
-      <h1>Exports</h1>
-      <p className="discret">
-        CSV : s'ouvre directement dans Excel en français (point-virgule, virgule décimale). Excel : vrais nombres et
-        vraies dates, prêts pour vos propres calculs. Les totaux sont ceux du tableau de bord.
-      </p>
+      <PageHeader titre="Exports" retour={{ vers: "/parametres", libelle: "Plus" }}
+        description="CSV : s'ouvre directement dans Excel en français (point-virgule, virgule décimale). Excel : vrais nombres et vraies dates, prêts pour vos propres calculs. Les totaux sont ceux du tableau de bord." />
       <ul className="liste">
         {JEUX.filter((j) => !(lecteur && "prive" in j)).map((j) => (
           <li key={j.cle} className="carte">

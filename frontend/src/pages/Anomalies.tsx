@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Badge, Champ, Erreur, Etat, Montant } from "../components/ui";
+import { Badge, Champ, Erreur, Etat, Montant, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { formaterDate } from "../lib/format";
 import { useLectureSeule } from "../lib/session";
@@ -126,8 +126,7 @@ export default function Anomalies() {
 
   return (
     <>
-      <h1>Points à vérifier</h1>
-      <p className="discret">Tous les contrôles réunis : comptes rendus, Airbnb, calendrier, justificatifs, montants inhabituels, retards. Ce sont des questions à éclaircir, pas des conclusions.</p>
+      <PageHeader titre="Points à vérifier" description="Tous les contrôles réunis : comptes rendus, Airbnb, calendrier, justificatifs, montants inhabituels et retards. Ce sont des questions à éclaircir, pas des conclusions." />
       <div className="filtres">
         <label className="case"><input type="checkbox" checked={toutes} onChange={(e) => setToutes(e.target.checked)} /> Afficher aussi les points traités</label>
         {!lecteur && <button onClick={() => { setRedaction(true); setInfo(null); }} disabled={!choisies.length}>Préparer un message ({choisies.length})</button>}

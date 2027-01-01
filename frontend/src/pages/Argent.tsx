@@ -1,4 +1,4 @@
-import { ListeLiens } from "../components/ui";
+import { ListeLiens, PageHeader } from "../components/ui";
 import { useLectureSeule } from "../lib/session";
 
 /** Onglet « Argent » : tout ce qui concerne les sommes, entrées et sorties. */
@@ -6,7 +6,7 @@ export default function Argent() {
   const lecteur = useLectureSeule();
   return (
     <>
-      <h1>Argent</h1>
+      <PageHeader titre="Argent" description="Les comptes rendus, les dépenses et les résultats au même endroit." />
       <ListeLiens titre="Conciergerie" liens={[
         { vers: "/comptes-rendus", libelle: "Comptes rendus", aide: "Déclarés par la conciergerie, recalculés" },
         { vers: "/versements", libelle: "Versements reçus", aide: lecteur ? "Sommes effectivement reçues" : "Enregistrer une somme reçue" },
