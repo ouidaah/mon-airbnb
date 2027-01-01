@@ -106,7 +106,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pip-audit==2.10.1 && pip-audit -r backend/requirements.txt --progress-spinner off
+      # Exception TEMPORAIRE (01/01/2027) : Pillow 13.0.0 (dépendance de ReportLab), aucun correctif publié. Exposition faible :
+      # les PDF n'intègrent aucune image venant de l'extérieur (balisage neutralisé, audit F01). À retirer dès qu'une version corrigée existe.
+      - run: pip install pip-audit==2.10.1 && pip-audit -r backend/requirements.txt --progress-spinner off --ignore-vuln CVE-2026-137940
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
