@@ -170,10 +170,13 @@ def test_base_refuse_un_lecteur_sans_expiration(db_vide):
 
 
 @besoin_db
-def test_capture_de_presence_introuvable_pour_le_lecteur(client_lecteur, db_vide):
+@pytest.mark.parametrize("nature", ["capture_presence", "import"])
+def test_capture_et_fichier_d_import_introuvables_pour_le_lecteur(client_lecteur, db_vide, nature):
+    """D29 et audit F03 : ni les captures de la caméra, ni les CSV d'import d'origine (contacts de voyageurs)."""
     with db_vide.begin() as c:
         c.execute(text("INSERT INTO document (kind, storage_key, original_filename, mime_type, size_bytes, sha256) "
-                       "VALUES ('capture_presence', 'x', 'capture.png', 'image/png', 1, repeat('0', 64))"))
+                       "VALUES (:nature, 'x', 'fichier.bin', 'application/octet-stream', 1, repeat('0', 64))"),
+                  {"nature": nature})
         identifiant = c.execute(text("SELECT id FROM document")).scalar()
     assert client_lecteur.get(f"/api/justificatifs/{identifiant}/fichier").status_code == 404
 

@@ -111,6 +111,14 @@ def test_un_resultat_d_authentification_forge_par_l_expediteur_ne_compte_pas():
     assert internet.lire_rechargement(forge) is None
 
 
+def test_un_faux_resultat_mx_google_com_place_apres_celui_de_gmail_ne_compte_pas():
+    """Audit F02 : un faux « mx.google.com; dkim=pass » recopié par l'expéditeur, alors que Gmail a écrit dkim=none."""
+    brut = confirmation("2026-08-29 18:35", "Oct  7 2026  7:33PM", authentifie=False)
+    entetes, _, corps = brut.partition(b"\r\n\r\n")
+    faux = b"Authentication-Results: mx.google.com; dkim=pass header.i=@isoceltelecom.net header.s=dkim"
+    assert internet.lire_rechargement(entetes + b"\r\n" + faux + b"\r\n\r\n" + corps) is None
+
+
 # --- Relevé ---------------------------------------------------------------------------------------------------
 
 def test_releve_complet_rejouable_sans_doublon(db_vide):

@@ -42,10 +42,24 @@ mv "$DEST/$DUMP.tmp" "$DEST/$DUMP"
 mv "$DEST/$DOCS.tmp" "$DEST/$DOCS"
 (cd "$DEST" && sha256sum "$DUMP" "$DOCS" > "SHA256SUMS-$TS-$ETIQUETTE")
 
+# Vérification automatique de la sauvegarde qui vient d'être faite : restauration dans une base temporaire, puis comparaison
+# table par table (lignes et contenu) avec la base en service. Un écart n'est toléré que s'il s'explique par des saisies faites
+# pendant la sauvegarde ; sinon la sauvegarde est signalée NON VÉRIFIÉE (fichiers conservés) et le script échoue.
+LOG_VERIF="$DEST/verification-$TS-$ETIQUETTE.log"
+if bash "$APP_DIR/deploy/restore.sh" verifier "$TS-$ETIQUETTE" > "$LOG_VERIF" 2>&1; then
+    VERIF="vérifiée"
+elif bash "$APP_DIR/deploy/restore.sh" verifier "$TS-$ETIQUETTE" --tolerer > "$LOG_VERIF" 2>&1; then
+    VERIF="vérifiée (saisies pendant la sauvegarde)"
+else
+    signaler erreur "sauvegarde $TS-$ETIQUETTE créée mais NON VÉRIFIÉE (voir backups/verification-$TS-$ETIQUETTE.log)"
+    echo "$(date -Is) sauvegarde NON VÉRIFIÉE : voir $LOG_VERIF" >&2
+    exit 1
+fi
+
 # Rétention
 find "$DEST" -maxdepth 1 -type f -mtime +14 ! -name '*-01_*' -delete
 find "$DEST" -maxdepth 1 -type f -mtime +366 -delete
 
-RESUME="$TS-$ETIQUETTE ($(du -sh "$DEST/$DUMP" | cut -f1) base)"
+RESUME="$TS-$ETIQUETTE ($(du -sh "$DEST/$DUMP" | cut -f1) base, $VERIF)"
 signaler ok "$RESUME"
 echo "$(date -Is) sauvegarde OK : $RESUME"

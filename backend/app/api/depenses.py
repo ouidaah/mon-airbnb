@@ -175,7 +175,9 @@ async def deposer(fichier: UploadFile = File(...), kind: str = Form("facture"), 
 @router.get("/justificatifs/{document_id}/fichier")
 def telecharger(document_id: int, ctx: Contexte = Depends(contexte)):
     document = ctx.db.get(Document, document_id)
-    if document is None or (ctx.lecteur and document.kind == "capture_presence"):  # D29
+    # D29 + audit F03 : un compte en lecture seule ne reçoit ni les captures de la caméra ni les CSV d'import d'origine
+    # (le CSV Airbnb peut contenir des contacts de voyageurs)
+    if document is None or (ctx.lecteur and document.kind in ("capture_presence", "import")):
         raise HTTPException(404, "Justificatif introuvable.")
     chemin = Path(get_settings().documents_dir) / document.storage_key
     if not chemin.is_file():

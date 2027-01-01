@@ -78,14 +78,16 @@ def authentifie(message: EmailMessage) -> bool:
     domaine = _expediteur(message).rpartition("@")[2]
     if not domaine:
         return False
-    for resultat in message.get_all("Authentication-Results", []):
-        resultat = re.sub(r"\s+", " ", str(resultat)).lower()
-        if not resultat.startswith("mx.google.com"):
-            continue  # seul le résultat ajouté par Gmail fait foi (les autres peuvent être forgés)
-        if re.search(rf"dkim=pass header\.i=@{re.escape(domaine)}\b", resultat) or \
-                re.search(rf"spf=pass .*?smtp\.mailfrom=\S*@{re.escape(domaine)}\b", resultat):
-            return True
-    return False
+    # Gmail place son résultat tout en haut des en-têtes, au-dessus de tout ce que l'expéditeur a pu écrire : seul le
+    # PREMIER « Authentication-Results » fait foi. Un faux résultat glissé dans le message arrive toujours après.
+    premier = next(iter(message.get_all("Authentication-Results", [])), None)
+    if premier is None:
+        return False
+    resultat = re.sub(r"\s+", " ", str(premier)).lower()
+    if not re.match(r"mx\.google\.com\b", resultat):
+        return False
+    return bool(re.search(rf"dkim=pass header\.i=@{re.escape(domaine)}\b", resultat)
+                or re.search(rf"spf=pass .*?smtp\.mailfrom=\S*@{re.escape(domaine)}\b", resultat))
 
 
 def _date_message(message: EmailMessage) -> datetime:
