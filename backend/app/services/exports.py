@@ -172,6 +172,17 @@ JEUX: dict[str, Callable[[Session], Jeu]] = {
 }
 
 
+_NON_TEXTE = (DATE, MONTANT, EUROS, POURCENT, ENTIER)
+
+
+def _neutraliser(valeur, genre: str):
+    """Un texte qui commence par = + - @ (ou tabulation) serait lu comme une formule par Excel : on le préfixe d'une
+    apostrophe. Les nombres et les dates ne sont pas concernés."""
+    if genre not in _NON_TEXTE and isinstance(valeur, str) and valeur.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + valeur
+    return valeur
+
+
 def _texte_csv(valeur, genre: str) -> str:
     if valeur is None:
         return ""
@@ -180,7 +191,7 @@ def _texte_csv(valeur, genre: str) -> str:
     if genre in (MONTANT, EUROS, POURCENT):
         return format(Decimal(valeur).normalize() if genre == POURCENT else Decimal(valeur).quantize(Decimal("0.01")),
                       "f").replace(".", ",")
-    return str(valeur)
+    return str(_neutraliser(valeur, genre))
 
 
 def en_csv(jeu: Jeu) -> bytes:
@@ -201,7 +212,8 @@ def en_xlsx(jeu: Jeu) -> bytes:
         cellule.font = Font(bold=True)
     formats = {MONTANT: "#,##0", EUROS: "#,##0.00", ENTIER: "0", DATE: "DD/MM/YYYY", POURCENT: "0.0"}
     for ligne in jeu.lignes:
-        feuille.append([_jour(v) if c.genre == DATE else v for v, c in zip(ligne, jeu.colonnes, strict=True)])
+        feuille.append([_jour(v) if c.genre == DATE else _neutraliser(v, c.genre)
+                        for v, c in zip(ligne, jeu.colonnes, strict=True)])
     for i, colonne in enumerate(jeu.colonnes, start=1):
         lettre = get_column_letter(i)
         if colonne.genre in formats:

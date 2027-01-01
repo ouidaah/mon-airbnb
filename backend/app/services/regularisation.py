@@ -56,8 +56,9 @@ def echeancier(loyers: list[Expense]) -> dict[date, Decimal]:
     calendrier: dict[date, Decimal] = {}
     for e in loyers:
         dates = echeances(e)
+        montant = -e.amount_total if e.is_credit_note else e.amount_total  # un avoir vient en déduction
         for echeance in dates:
-            calendrier[echeance] = calendrier.get(echeance, Decimal(0)) + e.amount_total / len(dates)
+            calendrier[echeance] = calendrier.get(echeance, Decimal(0)) + montant / len(dates)
     return calendrier
 
 

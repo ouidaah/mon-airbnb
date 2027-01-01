@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from email.message import EmailMessage
 from email.utils import formataddr
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -65,8 +66,19 @@ def _date_fr(iso: str) -> str:
     return f"{iso[8:10]}/{iso[5:7]}/{iso[:4]}"
 
 
+_BALISES_AUTORISEES = ("b", "i", "br/")
+
+
 def _texte(valeur: str) -> str:
-    """Caractères compatibles avec la police PDF standard."""
+    """Texte prêt pour un Paragraph ReportLab : caractères compatibles avec la police PDF standard, et seul le balisage
+    de mise en forme interne (gras, italique, saut de ligne) est conservé. Tout le reste, y compris <img> (qui ferait
+    lire une URL ou un fichier local à ReportLab), est du texte : les données saisies ou importées n'y touchent pas."""
+    valeur = escape(valeur)
+    for balise in _BALISES_AUTORISEES:
+        ouvrante, fermante = f"&lt;{balise}&gt;", f"&lt;/{balise}&gt;"
+        valeur = valeur.replace(ouvrante, f"<{balise}>")
+        if not balise.endswith("/"):
+            valeur = valeur.replace(fermante, f"</{balise}>")
     for avant, apres in ((" ", " "), (" ", " "), ("→", "->"), ("≈", "env."), ("−", "-"), ("…", "...")):
         valeur = valeur.replace(avant, apres)
     return valeur
